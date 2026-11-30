@@ -10,23 +10,33 @@ from .utils import convex_hull_2d, mat_to_quat, polygon_edges
 
 LEG_JOINTS = [
     "left_hip_pitch_joint", "left_hip_roll_joint", "left_hip_yaw_joint",
-    "left_knee_joint", "left_ankle_pitch_joint", "left_ankle_roll_joint",
+    "left_knee_pitch_joint", "left_ankle_pitch_joint", "left_ankle_roll_joint",
     "right_hip_pitch_joint", "right_hip_roll_joint", "right_hip_yaw_joint",
-    "right_knee_joint", "right_ankle_pitch_joint", "right_ankle_roll_joint",
+    "right_knee_pitch_joint", "right_ankle_pitch_joint", "right_ankle_roll_joint",
 ]
 WAIST_JOINTS = ["waist_yaw_joint", "waist_roll_joint", "waist_pitch_joint"]
 LEFT_ARM_JOINTS = [
     "left_shoulder_pitch_joint", "left_shoulder_roll_joint", "left_shoulder_yaw_joint",
-    "left_elbow_joint", "left_wrist_roll_joint", "left_wrist_pitch_joint",
+    "left_elbow_pitch_joint", "left_wrist_roll_joint", "left_wrist_pitch_joint",
     "left_wrist_yaw_joint",
 ]
 RIGHT_ARM_JOINTS = [name.replace("left_", "right_") for name in LEFT_ARM_JOINTS]
 BODY_JOINTS = LEG_JOINTS + WAIST_JOINTS + LEFT_ARM_JOINTS + RIGHT_ARM_JOINTS
 
-LEFT_FINGER_JOINTS = [
-    "left_hand_thumb_0_joint", "left_hand_thumb_1_joint", "left_hand_thumb_2_joint",
-    "left_hand_middle_0_joint", "left_hand_middle_1_joint",
-    "left_hand_index_0_joint", "left_hand_index_1_joint",
+# BrainCo Revo2：每只手 6 个主动关节 + 5 个由 equality 跟随的 distal 关节。
+LEFT_FINGER_ACT_JOINTS = [
+    "left_thumb_metacarpal_joint", "left_thumb_proximal_joint",
+    "left_index_proximal_joint", "left_middle_proximal_joint",
+    "left_ring_proximal_joint", "left_pinky_proximal_joint",
+]
+RIGHT_FINGER_ACT_JOINTS = [
+    name.replace("left_", "right_") for name in LEFT_FINGER_ACT_JOINTS
+]
+FINGER_ACT_JOINTS = LEFT_FINGER_ACT_JOINTS + RIGHT_FINGER_ACT_JOINTS
+
+LEFT_FINGER_JOINTS = LEFT_FINGER_ACT_JOINTS + [
+    "left_thumb_distal_joint", "left_index_distal_joint",
+    "left_middle_distal_joint", "left_ring_distal_joint", "left_pinky_distal_joint",
 ]
 RIGHT_FINGER_JOINTS = [name.replace("left_", "right_") for name in LEFT_FINGER_JOINTS]
 FINGER_JOINTS = LEFT_FINGER_JOINTS + RIGHT_FINGER_JOINTS
@@ -92,20 +102,11 @@ class RobotModel:
             self._id(mujoco.mjtObj.mjOBJ_ACTUATOR, n) for n in BODY_JOINTS
         ])
         self.finger_act_ids = np.array([
-            self._id(mujoco.mjtObj.mjOBJ_ACTUATOR, n) for n in FINGER_JOINTS
+            self._id(mujoco.mjtObj.mjOBJ_ACTUATOR, n) for n in FINGER_ACT_JOINTS
         ])
-
-        # 三指手默认握拳：拇指收拢贴向掌心。张开的拇指在髋部/大腿附近
-        # 扫过时（shelf/pickup 等）会与身体网格相交；收拢后静止间隙由
-        # 46 mm 提高到约 94 mm。中指/食指保持伸展。
-        self.finger_ctrl = np.zeros(len(FINGER_JOINTS))
-        for i, name in enumerate(FINGER_JOINTS):
-            if "thumb_1" in name:
-                self.finger_ctrl[i] = 0.50
-            elif "thumb_2" in name:
-                self.finger_ctrl[i] = 1.50
-            if name.startswith("right_"):
-                self.finger_ctrl[i] = -self.finger_ctrl[i]
+        # finger_ctrl 与主动手指关节一一对应；distal 关节由模型的 equality
+        # (mimic) 跟随 proximal，不需要单独下发。
+        self.finger_ctrl = np.zeros(len(FINGER_ACT_JOINTS))
 
         # QP 优化变量 = 6 个浮动基座自由度 + 29 个身体关节自由度
         self.ik_dof_cols = np.concatenate((np.arange(6), self.body_dof_adr)).astype(int)
@@ -123,12 +124,16 @@ class RobotModel:
 
         # 足端接触球（用于支撑多边形）
         self.foot_contact_geoms = []
+        self.foot_geoms = {}
         for body_key in ("left_ankle", "right_ankle"):
             body_id = self.body_ids[body_key]
+            side = "left" if body_key.startswith("left") else "right"
+            self.foot_geoms[side] = []
             for gid in range(m.ngeom):
                 if (m.geom_bodyid[gid] == body_id
                         and m.geom_type[gid] == mujoco.mjtGeom.mjGEOM_SPHERE):
                     self.foot_contact_geoms.append(gid)
+                    self.foot_geoms[side].append(gid)
 
         self.jacp = np.zeros((3, m.nv))
         self.jacr = np.zeros((3, m.nv))
@@ -146,17 +151,16 @@ class RobotModel:
         d.ctrl[self.finger_act_ids] = self.finger_ctrl
 
         q = d.qpos.copy()
-        for i, name in enumerate(FINGER_JOINTS):
-            q[m.jnt_qposadr[self._id(mujoco.mjtObj.mjOBJ_JOINT, name)]] = \
-                self.finger_ctrl[i]
+        for name in FINGER_JOINTS:
+            q[m.jnt_qposadr[self._id(mujoco.mjtObj.mjOBJ_JOINT, name)]] = 0.0
         q[0], q[2] = -0.0215, 0.7699
         for side in (0, 6):
             q[self.body_qpos_adr[side + 0]] = -0.2523   # hip pitch
             q[self.body_qpos_adr[side + 3]] = 0.5215    # knee
             q[self.body_qpos_adr[side + 4]] = -0.2490   # ankle pitch
         q[self.body_qpos_adr[14]] = -0.0285             # waist pitch
-        # 手臂初始外展：自然下垂时三指手拇指会插进大腿髋部网格约 32 mm，
-        # 外展约 11° 后指尖与髋部留出 ~46 mm 间隙，即使伺服下垂也有 ~30 mm。
+        # 手臂初始外展：自然下垂时手部会贴到大腿/髋部网格；外展约 23°
+        # 后留出间隙，即使位置伺服下垂也不会自碰撞。
         q[self.body_qpos_adr[16]] = 0.40                # left shoulder roll
         q[self.body_qpos_adr[23]] = -0.40               # right shoulder roll
         d.qpos[:] = q

@@ -4,12 +4,23 @@ from pathlib import Path
 
 PKG_ROOT = Path(__file__).resolve().parents[2]   # src/g1_wbc/config.py -> 工程根
 ASSET_DIR = PKG_ROOT / "assets"
-SCENE_XML = ASSET_DIR / "g1_demo_scene.xml"
+# 默认模型：G1 29-DOF + BrainCo Revo2 灵巧手（URDF 资源见 assets/g1_29dof_brainco）
+SCENE_XML = ASSET_DIR / "g1_29dof_brainco" / "g1_29dof_with_brainco_revo2.xml"
 
 SIM_TIMESTEP = 0.002          # 物理步长 500 Hz
 VIDEO_FPS = 50
 PRE_HOLD = 1.0                # 视频开头保持站立
 POST_HOLD = 1.2               # 视频结尾保持
+
+# ---------------------------------------------------------------------------
+# 因果流式控制（commands.py / reference.py / runner.py）
+# ---------------------------------------------------------------------------
+PICO_JSON = PKG_ROOT / "data" / "json" / "pico_stand.json"
+CAUSAL_REF_OMEGA = 40.0       # 手部二阶临界阻尼带宽 [rad/s]
+CAUSAL_REF_MAX_ACC = 30.0     # 滤波器内部加速度数值上限 [m/s²]（不裁剪指令本身）
+CAUSAL_ROT_TAU = 0.035        # 腕部姿态 SLERP 时间常数 [s]
+CAUSAL_APPROACH_S = 2.0       # 起步从当前手位到首帧指令的时间 [s]
+CAUSAL_HOLD_S = 0.6           # 起步到位后保持 [s]
 
 # ---- QP 任务权重 ----
 W_HAND_POS = 600.0
@@ -120,7 +131,7 @@ WBC_W_BASE_ORIENT = 2.0e3
 WBC_KP_BASE_ORIENT = 200.0
 WBC_KD_BASE_ORIENT = 20.0
 WBC_A_BASE_ORIENT_MAX = 40.0
-WBC_W_FOOT_ORIENT = 1.0e3
+WBC_W_FOOT_ORIENT = 5.0e3
 WBC_KP_FOOT_ORIENT = 100.0
 WBC_KD_FOOT_ORIENT = 15.0
 WBC_A_FOOT_ORIENT_MAX = 30.0
@@ -175,21 +186,13 @@ WBC_KP_POSTURE_ARM = 25.0
 WBC_KD_POSTURE_ARM = 5.0
 WBC_KD_JOINT_DAMP = 2.0
 
-# 接触约束
-# 支撑脚始终保留全部 8 个接触点（双脚各 4 个球）的力变量，不按瞬时 ncon
-# 清零。否则脚跟一旦离地，该点的力被永久置零，CoP 无法回到脚跟，
-# 卸载会自增强并直接翻倒。
-WBC_STANCE_ALL_POINTS = True
-WBC_USE_COP = True
+# 接触约束：支撑脚始终保留全部 8 个接触点（双脚各 4 个球）的力变量，
+# 不按瞬时 ncon 清零。否则脚跟一旦离地，该点的力被永久置零，CoP 无法
+# 回到脚跟，卸载会自增强并直接翻倒。CoP 约束也始终启用。
 WBC_MU_FOOT = 0.5
-WBC_MU_YAW = 0.08
-WBC_FZ_MIN = 50.0
-WBC_FZ_MAX = 900.0
 WBC_FZ_POINT_MIN = 0.0
 WBC_FZ_POINT_MAX = 300.0
 WBC_FXY_MAX = 400.0
-WBC_MXY_MAX = 200.0
-WBC_MZ_MAX = 80.0
 WBC_COP_SHRINK = 0.010
 WBC_SLACK_MAX = 5.0
 
@@ -203,3 +206,66 @@ WBC_TAU_FALLBACK = 200.0
 # 关节力矩阻尼会直接吃掉小关节（腕部 5 Nm）的有效力矩，造成明显跟踪滞后；
 # QP 内已有 WBC_KD_JOINT_DAMP 阻尼任务，这里不再重复扣减。
 WBC_TAU_DAMP = 0.0
+
+# ---------------------------------------------------------------------------
+# 通用在线目标治理器（governor.py）
+# 控制器级统一安全策略，按 G1 物理能力整定，禁止按场景调参。
+# ---------------------------------------------------------------------------
+GOV_ENABLE = True
+# 可达性：目标相对“当前掌心”的最大超前距离。不用肩点固定球：
+# 躯干前倾会让肩点前移，固定球会把 shelf/pickup 这类合法前伸误判为不可达。
+# 掌心超前量直接反映 WBC 手部任务的真实拉扯强度，且自动适配当前姿态。
+GOV_MAX_HAND_LEAD = 0.18       # 目标超前掌心超过该值即裁剪 [m]
+GOV_LEAD_HOLD = 0.12           # 超前过多并持续 -> 冻结（不可达）[m]
+GOV_LEAD_RESUME = 0.06         # 回到该值以下才允许恢复 [m]
+# 目标位置速度/加速度硬上限。内置 16 场景峰值 ≤2.2 m/s、≤26 m/s²，
+# 上限保持透明；PICO 源峰值 3.2 m/s、263 m/s²，削掉机械臂执行不了的尖峰。
+GOV_MAX_HAND_SPEED = 2.5
+GOV_MAX_HAND_ACC = 30.0
+# 姿态角速度/角加速度上限（内置峰值 19.7 rad/s、815 rad/s²，保持透明；
+# PICO 源角加速度可达 4e4 rad/s²。WBC 任务层本身还会裁到 400 rad/s²）
+GOV_MAX_HAND_ROT_SPEED = 40.0
+GOV_MAX_HAND_ROT_ACC = 1000.0
+# 骨盆高度/躯干前倾（内置峰值 0.79 m/s、1.9 rad/s；PICO 源含 53.8 m/s² 尖峰）
+GOV_MAX_BASE_SPEED = 1.0
+GOV_MAX_BASE_ACC = 6.0
+GOV_MAX_TORSO_SPEED = 2.2
+# 安全冻结（带滞回）：CoM/Capture Point 裕度与力矩利用率。
+# 力矩利用率以 QP 硬约束（95% 力矩上限）为 1.0；0.9 即真实力矩的 85.5%。
+GOV_MARGIN_HOLD = 0.012
+GOV_MARGIN_RESUME = 0.022
+GOV_UTIL_HOLD = 0.90
+
+# ---------------------------------------------------------------------------
+# 摔倒判定（物理判据，替代“基座高度阈值”）
+# 深蹲/蹲塌会让 base_z 掉到 0.29 m 但仍双脚贴地、CoM 在支撑面内，
+# 这不是摔倒；只有失去支撑（双脚离地）、躯干倾倒、CoM 越界或骨盆贴地
+# 并持续一定时间才判定为摔倒。
+# ---------------------------------------------------------------------------
+FALL_TILT_DEG = 60.0          # 基座相对竖直的倾角阈值
+FALL_TILT_S = 0.10            # 持续时长
+FALL_AIR_S = 0.15             # 双脚同时离地持续时长
+FALL_COM_MARGIN_M = -0.02     # CoM 越出支撑多边形的深度
+FALL_COM_S = 0.20             # 持续时长
+FALL_BASE_Z_M = 0.20          # 骨盆贴地高度
+FALL_BASE_Z_S = 0.10          # 持续时长
+GOV_UTIL_RESUME = 0.72
+GOV_SAFETY_TAU = 0.03          # 安全指标一阶低通 [s]
+GOV_HOLD_DWELL = 0.05          # 危险持续多久才冻结 [s]
+GOV_RESUME_DWELL = 0.30        # 安全持续多久才开始恢复 [s]
+GOV_RECOVER_S = 0.80           # 恢复到全速的 smoothstep 时间 [s]
+GOV_WARMUP_S = 0.50            # 起步阶段不触发冻结 [s]
+# 冻结期间手部任务权重降到该比例：目标位置不变（停在最近合理位置），
+# 但不再为了跟手牺牲平衡；恢复阶段按速度斜坡回到 1.0。
+GOV_HOLD_HAND_SCALE = 0.15
+# 冻结后向“最近安全目标”回撤的速度/加速度（手臂质量小，慢速回撤不扰动平衡）
+GOV_HOLD_RETRACT_SPEED = 0.25
+GOV_HOLD_RETRACT_ACC = 2.0
+
+# ---------------------------------------------------------------------------
+# 规划层（sim.py）
+# ---------------------------------------------------------------------------
+# kinematic：运动学 QP 开环规划（旧基线）；
+# dynamic：用同一 WBC + 治理器闭环仿真，得到力矩可行的参考轨迹。
+PLAN_KIND = "kinematic"
+PLAN_CONTROL_EVERY = 2         # 动力学规划时 WBC 求解间隔（物理仍 500 Hz）

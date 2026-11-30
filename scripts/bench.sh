@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# 无渲染复算全部场景指标；默认 wbc（原速、无裁剪），--controller balance 为平衡前馈基线。
-# 用法：./scripts/bench.sh [--scenario wave] [--controller wbc|balance|kinematic] [--out PATH]
+# 无渲染因果评估：PICO 50 Hz 流式指令，WBC 500 Hz。
+# 用法：./scripts/bench.sh [--duration 20] [--no-rl] [--out PATH]
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PY="${PYTHON:-python}"

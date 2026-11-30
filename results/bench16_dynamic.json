@@ -1,0 +1,2054 @@
+{
+ "demo": {
+  "duration_s": 3.498,
+  "steps": 1750,
+  "hand_pos_err_mm": {
+   "rmse": 46.967900034093674,
+   "mean": 38.287089760697185,
+   "max": 109.97542989098487,
+   "left_rmse": 46.767499418878884,
+   "right_rmse": 47.16744921373633
+  },
+  "hand_rot_err_deg": {
+   "rmse": 2.3251409664361513,
+   "mean": 2.0552357745664436,
+   "max": 6.360767430499466
+  },
+  "balance": {
+   "margin_min_m": 0.024679161398882148,
+   "margin_hull_min_mm": 44.679161398882144,
+   "margin_mean_m": 0.043276668234609135,
+   "foot_drift_max_mm": 2.671596871004626,
+   "foot_rot_drift_max_deg": 0.6059207068226026,
+   "ncon_min": 4,
+   "base_z_min": 0.6832258679346775,
+   "fell": false,
+   "fall_time_s": null
+  },
+  "smoothness": {
+   "joint_vel_max": 6.326710649844894,
+   "joint_vel_rms": 1.0072866805942151,
+   "joint_acc_max": 580.8207710917011,
+   "joint_acc_max_t": 2.422,
+   "joint_acc_rms": 14.011781468339082,
+   "joint_jerk_rms": 6938.236590385391,
+   "joint_jerk_max": 332857.30870036624,
+   "ee_acc_max": 35.8433645867304,
+   "ee_acc_max_t": 2.7680000000000002,
+   "ee_acc_rms": 6.748211084052489,
+   "ee_jerk_rms": 571.9516918603848,
+   "err_acc_rms_mm": 12138.288443767837,
+   "err_jerk_rms_mm": 7004188.785478231,
+   "base_vel_max": 0.38743796986803614,
+   "steady_joint_acc_rms": 15.12961339040905,
+   "steady_joint_jerk_rms": 7493.943405998671,
+   "steady_ee_acc_rms": 7.273634119879331,
+   "steady_ee_jerk_rms": 617.5156764865831
+  },
+  "plan": {
+   "solve_time_mean_ms": 8.919428084444787,
+   "solve_time_max_ms": 129.18008299311623,
+   "solve_time_p95_ms": 16.515099700336574,
+   "failed_steps": 0,
+   "foot_drift_max_mm": 3.3961241377583944,
+   "margin_min_m": 0.023788730674345247,
+   "hand_pos_err_mean_mm": 53.053493431455394,
+   "hand_pos_err_max_mm": 254.50988846705653
+  },
+  "torso_pitch": {
+   "cmd_peak_deg": 0.0,
+   "actual_peak_deg": 9.832979715902162,
+   "rmse_deg": 4.793721874863769,
+   "peak_err_deg": 9.832979715902162
+  },
+  "head": {
+   "x_pp_mm": 86.44281278901205,
+   "y_pp_mm": 7.287532300937126,
+   "z_pp_mm": 109.38807239786729,
+   "x_vel_rms_mps": 0.10472682452980285,
+   "pitch_pp_deg": 15.03148863452098,
+   "err_x_rmse_mm": 5.987076506926965,
+   "err_x_max_mm": 20.71969763788323,
+   "err_y_rmse_mm": 3.5165297030291662
+  },
+  "governor": {
+   "hold_s": 0.774,
+   "hold_fraction": 0.258,
+   "hold_episodes": 1,
+   "hold_max_s": 0.774,
+   "recover_s": 0.0,
+   "clamp_max_mm": 151.07665221397738,
+   "clamp_mean_mm": 11.832434102896078,
+   "deviation_rmse_mm": 117.16794123257893,
+   "deviation_max_mm": 325.31902339412306,
+   "torque_trigger_s": 0.0,
+   "margin_trigger_s": 0.17400000000000002
+  },
+  "source": {
+   "hand_pos_err_rmse_mm": 107.72556818110147,
+   "hand_pos_err_mean_mm": 64.68149013194457,
+   "hand_pos_err_max_mm": 330.9758866644957
+  },
+  "torque": {
+   "max_util": 0.9499999999149882,
+   "joint": "right_wrist_pitch_joint",
+   "t": 2.732,
+   "joints": [
+    {
+     "joint": "right_wrist_pitch_joint",
+     "max_util": 0.9499999999149882,
+     "peak_nm": 4.749999999574941,
+     "limit_nm": 5.0,
+     "t": 2.732
+    },
+    {
+     "joint": "left_wrist_pitch_joint",
+     "max_util": 0.9499999999147754,
+     "peak_nm": 4.749999999573877,
+     "limit_nm": 5.0,
+     "t": 2.732
+    },
+    {
+     "joint": "right_shoulder_pitch_joint",
+     "max_util": 0.912092472205649,
+     "peak_nm": 22.802311805141226,
+     "limit_nm": 25.0,
+     "t": 2.7640000000000002
+    },
+    {
+     "joint": "left_shoulder_pitch_joint",
+     "max_util": 0.908685620584659,
+     "peak_nm": 22.717140514616474,
+     "limit_nm": 25.0,
+     "t": 2.7640000000000002
+    }
+   ]
+  },
+  "scenario": "demo",
+  "title": "默认综合动作",
+  "controller": "wbc",
+  "plan_kind": "dynamic",
+  "plan_time_s": 18.202388500008965,
+  "target_peak_speed_mps": 1.5179166366938324,
+  "actual_peak_speed_mps": 1.7814863002045092,
+  "actual_peak_left_mps": 1.7814863002045092,
+  "actual_peak_right_mps": 1.7683182577017187,
+  "realtime": {
+   "wall_time_s": 30.007735500010313,
+   "realtime_factor": 0.11663659192139963,
+   "solve_time_mean_ms": 9.162001823490884,
+   "solve_time_p95_ms": 17.58127270149998,
+   "controller_failures": 0,
+   "controller_holds": 0
+  },
+  "collision": {
+   "max_depth_mm": 0.0,
+   "hit_frames": 0,
+   "seconds": 0.0,
+   "pairs": []
+  },
+  "control_every": 1
+ },
+ "wave": {
+  "duration_s": 3.658,
+  "steps": 1830,
+  "hand_pos_err_mm": {
+   "rmse": 13.650572709693462,
+   "mean": 11.980423749468182,
+   "max": 23.66786311413945,
+   "left_rmse": 13.09596734841561,
+   "right_rmse": 14.18350837467543
+  },
+  "hand_rot_err_deg": {
+   "rmse": 3.003208174174577,
+   "mean": 2.847906569129787,
+   "max": 5.3723555497849915
+  },
+  "balance": {
+   "margin_min_m": 0.03835517180537763,
+   "margin_hull_min_mm": 58.35517180537763,
+   "margin_mean_m": 0.050697061998433386,
+   "foot_drift_max_mm": 2.836250547386242,
+   "foot_rot_drift_max_deg": 0.4124285348222085,
+   "ncon_min": 4,
+   "base_z_min": 0.7507515570496344,
+   "fell": false,
+   "fall_time_s": null
+  },
+  "smoothness": {
+   "joint_vel_max": 9.464452721747296,
+   "joint_vel_rms": 1.1927276706222516,
+   "joint_acc_max": 359.7777038107661,
+   "joint_acc_max_t": 0.8300000000000001,
+   "joint_acc_rms": 13.5258895680201,
+   "joint_jerk_rms": 2223.024148276455,
+   "joint_jerk_max": 191986.02703669565,
+   "ee_acc_max": 19.458016570727086,
+   "ee_acc_max_t": 1.78,
+   "ee_acc_rms": 7.174368510619317,
+   "ee_jerk_rms": 267.79172289924475,
+   "err_acc_rms_mm": 2373.697830162817,
+   "err_jerk_rms_mm": 245143.58956156267,
+   "base_vel_max": 0.1873317981071888,
+   "steady_joint_acc_rms": 14.552680681935325,
+   "steady_joint_jerk_rms": 2392.6118994344106,
+   "steady_ee_acc_rms": 7.693060816201095,
+   "steady_ee_jerk_rms": 286.96583848473176
+  },
+  "plan": {
+   "solve_time_mean_ms": 9.242028164975677,
+   "solve_time_max_ms": 163.94104099890683,
+   "solve_time_p95_ms": 15.719492149946733,
+   "failed_steps": 0,
+   "foot_drift_max_mm": 2.749111548722305,
+   "margin_min_m": 0.028062885503547446,
+   "hand_pos_err_mean_mm": 13.520216860461579,
+   "hand_pos_err_max_mm": 24.805048765906317
+  },
+  "torso_pitch": {
+   "cmd_peak_deg": 0.0,
+   "actual_peak_deg": 8.866343671404085,
+   "rmse_deg": 4.417626820868862,
+   "peak_err_deg": 8.866343671404085
+  },
+  "head": {
+   "x_pp_mm": 47.17887681717688,
+   "y_pp_mm": 23.76835538191882,
+   "z_pp_mm": 42.555245367151386,
+   "x_vel_rms_mps": 0.07031631061202084,
+   "pitch_pp_deg": 10.287762182155038,
+   "err_x_rmse_mm": 1.725380374060306,
+   "err_x_max_mm": 3.889462550162273,
+   "err_y_rmse_mm": 0.40161936528385866
+  },
+  "governor": {
+   "hold_s": 0.0,
+   "hold_fraction": 0.0,
+   "hold_episodes": 0,
+   "hold_max_s": 0.0,
+   "recover_s": 0.0,
+   "clamp_max_mm": 0.0,
+   "clamp_mean_mm": 0.0,
+   "deviation_rmse_mm": 0.0,
+   "deviation_max_mm": 0.0,
+   "torque_trigger_s": 0.0,
+   "margin_trigger_s": 0.0
+  },
+  "source": {
+   "hand_pos_err_rmse_mm": 13.650572709693462,
+   "hand_pos_err_mean_mm": 11.980423749468182,
+   "hand_pos_err_max_mm": 23.66786311413945
+  },
+  "torque": {
+   "max_util": 0.6394392597599992,
+   "joint": "right_wrist_yaw_joint",
+   "t": 1.556,
+   "joints": []
+  },
+  "scenario": "wave",
+  "title": "快速挥手",
+  "controller": "wbc",
+  "plan_kind": "dynamic",
+  "plan_time_s": 19.486840124998707,
+  "target_peak_speed_mps": 1.2661157430727485,
+  "actual_peak_speed_mps": 1.3168792223003123,
+  "actual_peak_left_mps": 1.3168792223003123,
+  "actual_peak_right_mps": 1.273065745418623,
+  "realtime": {
+   "wall_time_s": 30.219105625001248,
+   "realtime_factor": 0.12111543092698161,
+   "solve_time_mean_ms": 8.757065222310754,
+   "solve_time_p95_ms": 15.51329754584003,
+   "controller_failures": 0,
+   "controller_holds": 0
+  },
+  "collision": {
+   "max_depth_mm": 0.0,
+   "hit_frames": 0,
+   "seconds": 0.0,
+   "pairs": []
+  },
+  "control_every": 1
+ },
+ "alternate": {
+  "duration_s": 4.968,
+  "steps": 2485,
+  "hand_pos_err_mm": {
+   "rmse": 19.634270725474355,
+   "mean": 16.14025495653689,
+   "max": 54.65704710090366,
+   "left_rmse": 18.574404117500904,
+   "right_rmse": 20.63978404737327
+  },
+  "hand_rot_err_deg": {
+   "rmse": 2.3861918440220973,
+   "mean": 2.2516325269059503,
+   "max": 4.938338069013088
+  },
+  "balance": {
+   "margin_min_m": 0.0350483151907948,
+   "margin_hull_min_mm": 55.048315190794796,
+   "margin_mean_m": 0.05180628715190595,
+   "foot_drift_max_mm": 3.5618686835248003,
+   "foot_rot_drift_max_deg": 0.2598963306010295,
+   "ncon_min": 4,
+   "base_z_min": 0.7635416767838233,
+   "fell": false,
+   "fall_time_s": null
+  },
+  "smoothness": {
+   "joint_vel_max": 5.525117740041987,
+   "joint_vel_rms": 0.6167327483022574,
+   "joint_acc_max": 201.45171505377655,
+   "joint_acc_max_t": 0.714,
+   "joint_acc_rms": 4.831748659085948,
+   "joint_jerk_rms": 1586.234735666219,
+   "joint_jerk_max": 107493.16107759526,
+   "ee_acc_max": 6.8153325944436265,
+   "ee_acc_max_t": 0.578,
+   "ee_acc_rms": 2.3222201108656697,
+   "ee_jerk_rms": 291.15196083566315,
+   "err_acc_rms_mm": 1058.0416488406497,
+   "err_jerk_rms_mm": 210760.23130867054,
+   "base_vel_max": 0.1688004424707565,
+   "steady_joint_acc_rms": 5.093222865371942,
+   "steady_joint_jerk_rms": 1672.6704529190297,
+   "steady_ee_acc_rms": 2.4433602384100097,
+   "steady_ee_jerk_rms": 306.9694077182879
+  },
+  "plan": {
+   "solve_time_mean_ms": 8.81996066364557,
+   "solve_time_max_ms": 130.8961670001736,
+   "solve_time_p95_ms": 16.315832996042445,
+   "failed_steps": 0,
+   "foot_drift_max_mm": 2.9568185526524813,
+   "margin_min_m": 0.028062885503547446,
+   "hand_pos_err_mean_mm": 17.910759696448626,
+   "hand_pos_err_max_mm": 56.93571855110079
+  },
+  "torso_pitch": {
+   "cmd_peak_deg": 0.0,
+   "actual_peak_deg": 7.955764172490355,
+   "rmse_deg": 4.144029894485325,
+   "peak_err_deg": 7.955764172490355
+  },
+  "head": {
+   "x_pp_mm": 57.4815046484466,
+   "y_pp_mm": 14.965270527670572,
+   "z_pp_mm": 25.749874745183867,
+   "x_vel_rms_mps": 0.054758104851595865,
+   "pitch_pp_deg": 7.463210058552692,
+   "err_x_rmse_mm": 1.5090513305445883,
+   "err_x_max_mm": 4.599454453424329,
+   "err_y_rmse_mm": 0.4979049194422549
+  },
+  "governor": {
+   "hold_s": 0.0,
+   "hold_fraction": 0.0,
+   "hold_episodes": 0,
+   "hold_max_s": 0.0,
+   "recover_s": 0.0,
+   "clamp_max_mm": 0.0,
+   "clamp_mean_mm": 0.0,
+   "deviation_rmse_mm": 0.0,
+   "deviation_max_mm": 0.0,
+   "torque_trigger_s": 0.0,
+   "margin_trigger_s": 0.0
+  },
+  "source": {
+   "hand_pos_err_rmse_mm": 19.634270725474355,
+   "hand_pos_err_mean_mm": 16.14025495653689,
+   "hand_pos_err_max_mm": 54.65704710090366
+  },
+  "torque": {
+   "max_util": 0.37586341710098253,
+   "joint": "right_shoulder_pitch_joint",
+   "t": 3.17,
+   "joints": []
+  },
+  "scenario": "alternate",
+  "title": "左右交替高低",
+  "controller": "wbc",
+  "plan_kind": "dynamic",
+  "plan_time_s": 26.103925250004977,
+  "target_peak_speed_mps": 0.7604732810490105,
+  "actual_peak_speed_mps": 0.8951714257326476,
+  "actual_peak_left_mps": 0.8659194534746056,
+  "actual_peak_right_mps": 0.8951714257326476,
+  "realtime": {
+   "wall_time_s": 41.316384250007104,
+   "realtime_factor": 0.12029126193440186,
+   "solve_time_mean_ms": 8.655861325678416,
+   "solve_time_p95_ms": 15.510567201999935,
+   "controller_failures": 0,
+   "controller_holds": 0
+  },
+  "collision": {
+   "max_depth_mm": -1.637284927174617,
+   "hit_frames": 36,
+   "seconds": 0.36000000000000004,
+   "pairs": [
+    {
+     "pair": [
+      "left_wrist_roll_link",
+      "left_wrist_yaw_link"
+     ],
+     "kind": "arm-arm",
+     "frames": 36,
+     "depth_mm": -1.637284927174617,
+     "t0": 1.3800000000000001,
+     "t1": 1.73
+    }
+   ]
+  },
+  "control_every": 1
+ },
+ "circle": {
+  "duration_s": 3.5780000000000003,
+  "steps": 1790,
+  "hand_pos_err_mm": {
+   "rmse": 12.176887336167153,
+   "mean": 10.476571267139594,
+   "max": 23.872304335656676,
+   "left_rmse": 11.457250605683697,
+   "right_rmse": 12.856305027261005
+  },
+  "hand_rot_err_deg": {
+   "rmse": 2.2441300061191685,
+   "mean": 2.1356558296839667,
+   "max": 3.959206212342786
+  },
+  "balance": {
+   "margin_min_m": 0.04129893435334197,
+   "margin_hull_min_mm": 61.29893435334196,
+   "margin_mean_m": 0.05283769410591544,
+   "foot_drift_max_mm": 2.8553669042650673,
+   "foot_rot_drift_max_deg": 0.42354041261682607,
+   "ncon_min": 5,
+   "base_z_min": 0.7500766317957945,
+   "fell": false,
+   "fall_time_s": null
+  },
+  "smoothness": {
+   "joint_vel_max": 6.190151483165432,
+   "joint_vel_rms": 0.846653502621572,
+   "joint_acc_max": 341.31784963229177,
+   "joint_acc_max_t": 0.77,
+   "joint_acc_rms": 8.563039483490206,
+   "joint_jerk_rms": 1805.949962810322,
+   "joint_jerk_max": 182828.2514898044,
+   "ee_acc_max": 17.538540258663318,
+   "ee_acc_max_t": 1.06,
+   "ee_acc_rms": 6.139305812449459,
+   "ee_jerk_rms": 244.9330271750583,
+   "err_acc_rms_mm": 1233.64824130235,
+   "err_jerk_rms_mm": 222564.93052864002,
+   "base_vel_max": 0.21876709050043858,
+   "steady_joint_acc_rms": 9.22432837643479,
+   "steady_joint_jerk_rms": 1947.1545793283728,
+   "steady_ee_acc_rms": 6.582098470990725,
+   "steady_ee_jerk_rms": 262.53902477200995
+  },
+  "plan": {
+   "solve_time_mean_ms": 9.4531002437225,
+   "solve_time_max_ms": 131.50904199574143,
+   "solve_time_p95_ms": 16.505479350598762,
+   "failed_steps": 0,
+   "foot_drift_max_mm": 2.2388292370618954,
+   "margin_min_m": 0.028062885503547446,
+   "hand_pos_err_mean_mm": 12.827402527327743,
+   "hand_pos_err_max_mm": 26.164646324561286
+  },
+  "torso_pitch": {
+   "cmd_peak_deg": 0.0,
+   "actual_peak_deg": 8.633388742005053,
+   "rmse_deg": 4.475365163359092,
+   "peak_err_deg": 8.633388742005053
+  },
+  "head": {
+   "x_pp_mm": 41.35094616045655,
+   "y_pp_mm": 32.20915389805259,
+   "z_pp_mm": 41.34956678273305,
+   "x_vel_rms_mps": 0.04080644875646705,
+   "pitch_pp_deg": 7.9285508545732775,
+   "err_x_rmse_mm": 1.9071637204813896,
+   "err_x_max_mm": 3.6303739929590684,
+   "err_y_rmse_mm": 0.3767537459366873
+  },
+  "governor": {
+   "hold_s": 0.0,
+   "hold_fraction": 0.0,
+   "hold_episodes": 0,
+   "hold_max_s": 0.0,
+   "recover_s": 0.0,
+   "clamp_max_mm": 0.0,
+   "clamp_mean_mm": 0.0,
+   "deviation_rmse_mm": 0.0,
+   "deviation_max_mm": 0.0,
+   "torque_trigger_s": 0.0,
+   "margin_trigger_s": 0.0
+  },
+  "source": {
+   "hand_pos_err_rmse_mm": 12.176887336167153,
+   "hand_pos_err_mean_mm": 10.476571267139594,
+   "hand_pos_err_max_mm": 23.872304335656676
+  },
+  "torque": {
+   "max_util": 0.4452355934909278,
+   "joint": "right_shoulder_pitch_joint",
+   "t": 1.2,
+   "joints": []
+  },
+  "scenario": "circle",
+  "title": "双手反相画圆",
+  "controller": "wbc",
+  "plan_kind": "dynamic",
+  "plan_time_s": 19.490856332995463,
+  "target_peak_speed_mps": 1.3106637390580331,
+  "actual_peak_speed_mps": 1.3498399842269644,
+  "actual_peak_left_mps": 1.325503399572636,
+  "actual_peak_right_mps": 1.3498399842269644,
+  "realtime": {
+   "wall_time_s": 31.268979250002303,
+   "realtime_factor": 0.11449046581844326,
+   "solve_time_mean_ms": 9.34523878480547,
+   "solve_time_p95_ms": 16.691054201510266,
+   "controller_failures": 0,
+   "controller_holds": 0
+  },
+  "collision": {
+   "max_depth_mm": 0.0,
+   "hit_frames": 0,
+   "seconds": 0.0,
+   "pairs": []
+  },
+  "control_every": 1
+ },
+ "converge": {
+  "duration_s": 3.818,
+  "steps": 1910,
+  "hand_pos_err_mm": {
+   "rmse": 12.667759053330634,
+   "mean": 10.271049482406484,
+   "max": 28.763564792153012,
+   "left_rmse": 12.804582150356085,
+   "right_rmse": 12.52944191978489
+  },
+  "hand_rot_err_deg": {
+   "rmse": 2.180638308805007,
+   "mean": 2.0629402488077884,
+   "max": 4.0244458819720865
+  },
+  "balance": {
+   "margin_min_m": 0.04327645753069102,
+   "margin_hull_min_mm": 63.276457530691026,
+   "margin_mean_m": 0.05434553571205819,
+   "foot_drift_max_mm": 3.1825313181691604,
+   "foot_rot_drift_max_deg": 0.541845643658262,
+   "ncon_min": 5,
+   "base_z_min": 0.7415100219812201,
+   "fell": false,
+   "fall_time_s": null
+  },
+  "smoothness": {
+   "joint_vel_max": 5.282011725486977,
+   "joint_vel_rms": 0.7181210455324866,
+   "joint_acc_max": 422.64139678331003,
+   "joint_acc_max_t": 0.8,
+   "joint_acc_rms": 6.881341653157632,
+   "joint_jerk_rms": 2417.371920890582,
+   "joint_jerk_max": 235619.00568032844,
+   "ee_acc_max": 12.76770425907956,
+   "ee_acc_max_t": 1.058,
+   "ee_acc_rms": 4.861390469615947,
+   "ee_jerk_rms": 273.7830912474031,
+   "err_acc_rms_mm": 1680.5154040533323,
+   "err_jerk_rms_mm": 275505.0431043688,
+   "base_vel_max": 0.21909970726899905,
+   "steady_joint_acc_rms": 7.374292772093869,
+   "steady_joint_jerk_rms": 2593.1995929583554,
+   "steady_ee_acc_rms": 5.179857426116395,
+   "steady_ee_jerk_rms": 292.67718115141264
+  },
+  "plan": {
+   "solve_time_mean_ms": 8.677715964369105,
+   "solve_time_max_ms": 134.06508300977293,
+   "solve_time_p95_ms": 15.677510594105112,
+   "failed_steps": 0,
+   "foot_drift_max_mm": 2.3256488003354305,
+   "margin_min_m": 0.028062885503547446,
+   "hand_pos_err_mean_mm": 11.31075180161166,
+   "hand_pos_err_max_mm": 28.299497145524054
+  },
+  "torso_pitch": {
+   "cmd_peak_deg": 0.0,
+   "actual_peak_deg": 8.777608721521128,
+   "rmse_deg": 4.361655247498282,
+   "peak_err_deg": 8.777608721521128
+  },
+  "head": {
+   "x_pp_mm": 46.71544457703423,
+   "y_pp_mm": 14.426249641267837,
+   "z_pp_mm": 51.48276445953637,
+   "x_vel_rms_mps": 0.045780672250533706,
+   "pitch_pp_deg": 8.433165552065091,
+   "err_x_rmse_mm": 1.57667583793314,
+   "err_x_max_mm": 4.767606730127508,
+   "err_y_rmse_mm": 0.40993035755144447
+  },
+  "governor": {
+   "hold_s": 0.0,
+   "hold_fraction": 0.0,
+   "hold_episodes": 0,
+   "hold_max_s": 0.0,
+   "recover_s": 0.0,
+   "clamp_max_mm": 0.0,
+   "clamp_mean_mm": 0.0,
+   "deviation_rmse_mm": 0.0,
+   "deviation_max_mm": 0.0,
+   "torque_trigger_s": 0.0,
+   "margin_trigger_s": 0.0
+  },
+  "source": {
+   "hand_pos_err_rmse_mm": 12.667759053330634,
+   "hand_pos_err_mean_mm": 10.271049482406484,
+   "hand_pos_err_max_mm": 28.763564792153012
+  },
+  "torque": {
+   "max_util": 0.35231116558947234,
+   "joint": "left_wrist_pitch_joint",
+   "t": 2.188,
+   "joints": []
+  },
+  "scenario": "converge",
+  "title": "向中线收拢 + 大幅腕转",
+  "controller": "wbc",
+  "plan_kind": "dynamic",
+  "plan_time_s": 19.652760291995946,
+  "target_peak_speed_mps": 1.2557683719359232,
+  "actual_peak_speed_mps": 1.3861628286840677,
+  "actual_peak_left_mps": 1.3861628286840677,
+  "actual_peak_right_mps": 1.3490155298011626,
+  "realtime": {
+   "wall_time_s": 31.807500292008626,
+   "realtime_factor": 0.12009746018802188,
+   "solve_time_mean_ms": 8.852153024168416,
+   "solve_time_p95_ms": 15.919999691686822,
+   "controller_failures": 0,
+   "controller_holds": 0
+  },
+  "collision": {
+   "max_depth_mm": 0.0,
+   "hit_frames": 0,
+   "seconds": 0.0,
+   "pairs": []
+  },
+  "control_every": 1
+ },
+ "pickup": {
+  "duration_s": 2.8040000000000003,
+  "steps": 1403,
+  "hand_pos_err_mm": {
+   "rmse": 24.509483497374028,
+   "mean": 21.161122604009694,
+   "max": 41.92579554897264,
+   "left_rmse": 32.66334160614208,
+   "right_rmse": 11.598951579197424
+  },
+  "hand_rot_err_deg": {
+   "rmse": 2.458347124204323,
+   "mean": 2.3248222641560874,
+   "max": 3.848340450725661
+  },
+  "balance": {
+   "margin_min_m": 0.03809198151908683,
+   "margin_hull_min_mm": 58.09198151908683,
+   "margin_mean_m": 0.05392944253395504,
+   "foot_drift_max_mm": 4.971526383395874,
+   "foot_rot_drift_max_deg": 0.4741220412201736,
+   "ncon_min": 4,
+   "base_z_min": 0.39785400966861867,
+   "fell": false,
+   "fall_time_s": null
+  },
+  "smoothness": {
+   "joint_vel_max": 6.366588091453543,
+   "joint_vel_rms": 1.1220580680207957,
+   "joint_acc_max": 413.2994210431809,
+   "joint_acc_max_t": 1.034,
+   "joint_acc_rms": 11.982356103874475,
+   "joint_jerk_rms": 6581.9582448117,
+   "joint_jerk_max": 215888.0831786178,
+   "ee_acc_max": 20.678346128563742,
+   "ee_acc_max_t": 2.21,
+   "ee_acc_rms": 5.668287871396835,
+   "ee_jerk_rms": 165.507931241349,
+   "err_acc_rms_mm": 1890.8903191050742,
+   "err_jerk_rms_mm": 202158.0468846429,
+   "base_vel_max": 0.9592228033918165,
+   "steady_joint_acc_rms": 13.212779404996267,
+   "steady_joint_jerk_rms": 7261.662510311358,
+   "steady_ee_acc_rms": 6.2306484773609645,
+   "steady_ee_jerk_rms": 181.39532086205534
+  },
+  "plan": {
+   "solve_time_mean_ms": 9.045377308600704,
+   "solve_time_max_ms": 183.8151249976363,
+   "solve_time_p95_ms": 16.71329198870808,
+   "failed_steps": 0,
+   "foot_drift_max_mm": 3.435909744951142,
+   "margin_min_m": 0.028062885503547446,
+   "hand_pos_err_mean_mm": 24.839078311900277,
+   "hand_pos_err_max_mm": 56.361127111978746
+  },
+  "torso_pitch": {
+   "cmd_peak_deg": 51.58390800961548,
+   "actual_peak_deg": 34.81563297716433,
+   "rmse_deg": 12.178147073078678,
+   "peak_err_deg": 23.772243210321744
+  },
+  "head": {
+   "x_pp_mm": 148.2526462363578,
+   "y_pp_mm": 81.23706868609615,
+   "z_pp_mm": 433.4450852319103,
+   "x_vel_rms_mps": 0.18552763203157951,
+   "pitch_pp_deg": 41.14479133241679,
+   "err_x_rmse_mm": 12.28642700089058,
+   "err_x_max_mm": 28.70526683856886,
+   "err_y_rmse_mm": 3.8424717095420653
+  },
+  "governor": {
+   "hold_s": 0.0,
+   "hold_fraction": 0.0,
+   "hold_episodes": 0,
+   "hold_max_s": 0.0,
+   "recover_s": 0.0,
+   "clamp_max_mm": 0.0,
+   "clamp_mean_mm": 0.0,
+   "deviation_rmse_mm": 0.0,
+   "deviation_max_mm": 0.0,
+   "torque_trigger_s": 0.0,
+   "margin_trigger_s": 0.0
+  },
+  "source": {
+   "hand_pos_err_rmse_mm": 24.509483497374028,
+   "hand_pos_err_mean_mm": 21.161122604009694,
+   "hand_pos_err_max_mm": 41.92579554897264
+  },
+  "torque": {
+   "max_util": 0.7202918985634064,
+   "joint": "waist_pitch_joint",
+   "t": 1.32,
+   "joints": []
+  },
+  "scenario": "pickup",
+  "title": "弯腰捡起地面物品",
+  "controller": "wbc",
+  "plan_kind": "dynamic",
+  "plan_time_s": 14.628661915994599,
+  "target_peak_speed_mps": 1.8042181487233082,
+  "actual_peak_speed_mps": 1.82546235771075,
+  "actual_peak_left_mps": 1.82546235771075,
+  "actual_peak_right_mps": 0.49250651053093597,
+  "realtime": {
+   "wall_time_s": 23.957516666006995,
+   "realtime_factor": 0.11712399240366163,
+   "solve_time_mean_ms": 8.935212975612933,
+   "solve_time_p95_ms": 16.179470499628216,
+   "controller_failures": 0,
+   "controller_holds": 0
+  },
+  "collision": {
+   "max_depth_mm": 0.0,
+   "hit_frames": 0,
+   "seconds": 0.0,
+   "pairs": []
+  },
+  "control_every": 1
+ },
+ "shelf": {
+  "duration_s": 2.682,
+  "steps": 1342,
+  "hand_pos_err_mm": {
+   "rmse": 56.11176936548253,
+   "mean": 40.871084305055966,
+   "max": 127.57829641674154,
+   "left_rmse": 8.437427247810232,
+   "right_rmse": 78.90418964851054
+  },
+  "hand_rot_err_deg": {
+   "rmse": 2.907536644757112,
+   "mean": 2.6702890236358106,
+   "max": 5.111829863652447
+  },
+  "balance": {
+   "margin_min_m": 0.04195030794758803,
+   "margin_hull_min_mm": 61.95030794758802,
+   "margin_mean_m": 0.053842036903416754,
+   "foot_drift_max_mm": 5.23132603118758,
+   "foot_rot_drift_max_deg": 0.8777417328440338,
+   "ncon_min": 4,
+   "base_z_min": 0.7412576697894432,
+   "fell": false,
+   "fall_time_s": null
+  },
+  "smoothness": {
+   "joint_vel_max": 13.40704069837415,
+   "joint_vel_rms": 1.0834015575552567,
+   "joint_acc_max": 312.88879708658834,
+   "joint_acc_max_t": 0.99,
+   "joint_acc_rms": 13.309841727622759,
+   "joint_jerk_rms": 3447.7174253535027,
+   "joint_jerk_max": 158470.65985541214,
+   "ee_acc_max": 21.721643090988056,
+   "ee_acc_max_t": 2.084,
+   "ee_acc_rms": 7.119049743756152,
+   "ee_jerk_rms": 388.58047666378087,
+   "err_acc_rms_mm": 10074.182062966265,
+   "err_jerk_rms_mm": 6283271.408080768,
+   "base_vel_max": 0.4102562456792672,
+   "steady_joint_acc_rms": 14.736597579753461,
+   "steady_joint_jerk_rms": 3821.287930901562,
+   "steady_ee_acc_rms": 7.85204917141817,
+   "steady_ee_jerk_rms": 429.53101632291947
+  },
+  "plan": {
+   "solve_time_mean_ms": 9.181526346053566,
+   "solve_time_max_ms": 133.974666998256,
+   "solve_time_p95_ms": 16.34682854783023,
+   "failed_steps": 0,
+   "foot_drift_max_mm": 2.8537190452316192,
+   "margin_min_m": 0.028062885503547446,
+   "hand_pos_err_mean_mm": 51.54385457550573,
+   "hand_pos_err_max_mm": 204.33956921739755
+  },
+  "torso_pitch": {
+   "cmd_peak_deg": 39.25876403999973,
+   "actual_peak_deg": 33.80180136633002,
+   "rmse_deg": 11.973809406408202,
+   "peak_err_deg": 23.18392621462398
+  },
+  "head": {
+   "x_pp_mm": 165.9272342031202,
+   "y_pp_mm": 54.49946429493925,
+   "z_pp_mm": 120.14166001936522,
+   "x_vel_rms_mps": 0.22066288828697242,
+   "pitch_pp_deg": 45.72099186201752,
+   "err_x_rmse_mm": 13.304184844373893,
+   "err_x_max_mm": 39.30224843507306,
+   "err_y_rmse_mm": 1.464559362069565
+  },
+  "governor": {
+   "hold_s": 0.0,
+   "hold_fraction": 0.0,
+   "hold_episodes": 0,
+   "hold_max_s": 0.0,
+   "recover_s": 0.0,
+   "clamp_max_mm": 40.963763450142935,
+   "clamp_mean_mm": 2.4637019436246663,
+   "deviation_rmse_mm": 6.321876965050796,
+   "deviation_max_mm": 28.965754918517682,
+   "torque_trigger_s": 0.0,
+   "margin_trigger_s": 0.0
+  },
+  "source": {
+   "hand_pos_err_rmse_mm": 60.22109592365877,
+   "hand_pos_err_mean_mm": 42.58998910399864,
+   "hand_pos_err_max_mm": 156.27342511213268
+  },
+  "torque": {
+   "max_util": 0.7638735636142634,
+   "joint": "right_wrist_pitch_joint",
+   "t": 2.06,
+   "joints": []
+  },
+  "scenario": "shelf",
+  "title": "弯腰从矮柜取物",
+  "controller": "wbc",
+  "plan_kind": "dynamic",
+  "plan_time_s": 13.883290416997625,
+  "target_peak_speed_mps": 2.0175653002099994,
+  "actual_peak_speed_mps": 2.016394843199792,
+  "actual_peak_left_mps": 0.32575422973290985,
+  "actual_peak_right_mps": 2.016394843199792,
+  "realtime": {
+   "wall_time_s": 22.87093816700508,
+   "realtime_factor": 0.11735417149927377,
+   "solve_time_mean_ms": 9.243955912699402,
+   "solve_time_p95_ms": 16.362483354896543,
+   "controller_failures": 0,
+   "controller_holds": 0
+  },
+  "collision": {
+   "max_depth_mm": 0.0,
+   "hit_frames": 0,
+   "seconds": 0.0,
+   "pairs": []
+  },
+  "control_every": 1
+ },
+ "greet": {
+  "duration_s": 2.898,
+  "steps": 1450,
+  "hand_pos_err_mm": {
+   "rmse": 27.417022441285575,
+   "mean": 23.537751134030103,
+   "max": 78.04326023164538,
+   "left_rmse": 14.995385692182564,
+   "right_rmse": 35.756463010686616
+  },
+  "hand_rot_err_deg": {
+   "rmse": 14.781062799919509,
+   "mean": 6.185264255822451,
+   "max": 74.44131905281873
+  },
+  "balance": {
+   "margin_min_m": 0.024491667327099568,
+   "margin_hull_min_mm": 44.49166732709956,
+   "margin_mean_m": 0.04151934571253333,
+   "foot_drift_max_mm": 14.906150222575095,
+   "foot_rot_drift_max_deg": 3.678988246637268,
+   "ncon_min": 3,
+   "base_z_min": 0.5646372437002716,
+   "fell": false,
+   "fall_time_s": null
+  },
+  "smoothness": {
+   "joint_vel_max": 23.621413445328518,
+   "joint_vel_rms": 1.7753522015980312,
+   "joint_acc_max": 813.8858461137675,
+   "joint_acc_max_t": 2.22,
+   "joint_acc_rms": 27.42210843532646,
+   "joint_jerk_rms": 6561.012066579378,
+   "joint_jerk_max": 452871.6798053791,
+   "ee_acc_max": 50.48835558695882,
+   "ee_acc_max_t": 2.17,
+   "ee_acc_rms": 8.846074401076166,
+   "ee_jerk_rms": 1094.8611523374848,
+   "err_acc_rms_mm": 16926.36333688617,
+   "err_jerk_rms_mm": 10669010.907462914,
+   "base_vel_max": 0.8157254878515591,
+   "steady_joint_acc_rms": 30.129369753851755,
+   "steady_joint_jerk_rms": 7205.306745037209,
+   "steady_ee_acc_rms": 9.705762271130922,
+   "steady_ee_jerk_rms": 1203.2667733826106
+  },
+  "plan": {
+   "solve_time_mean_ms": 8.903077190444838,
+   "solve_time_max_ms": 164.3787499924656,
+   "solve_time_p95_ms": 16.83641599083785,
+   "failed_steps": 0,
+   "foot_drift_max_mm": 2.5579536991984106,
+   "margin_min_m": 0.01676804099975439,
+   "hand_pos_err_mean_mm": 167.68996812196565,
+   "hand_pos_err_max_mm": 392.1725320404949
+  },
+  "torso_pitch": {
+   "cmd_peak_deg": 3.0833205909738974,
+   "actual_peak_deg": 9.78421509908677,
+   "rmse_deg": 5.93002577720082,
+   "peak_err_deg": 9.78421509908677
+  },
+  "head": {
+   "x_pp_mm": 70.61969732224051,
+   "y_pp_mm": 130.55020327843943,
+   "z_pp_mm": 233.12082543534763,
+   "x_vel_rms_mps": 0.09170597719063854,
+   "pitch_pp_deg": 11.478630359036263,
+   "err_x_rmse_mm": 17.738875340403304,
+   "err_x_max_mm": 54.980116433038866,
+   "err_y_rmse_mm": 27.213530555300846
+  },
+  "governor": {
+   "hold_s": 0.47800000000000004,
+   "hold_fraction": 0.19916666666666666,
+   "hold_episodes": 1,
+   "hold_max_s": 0.47800000000000004,
+   "recover_s": 0.8,
+   "clamp_max_mm": 98.49708114855937,
+   "clamp_mean_mm": 7.539197870235705,
+   "deviation_rmse_mm": 61.2322271714625,
+   "deviation_max_mm": 173.56859091215122,
+   "torque_trigger_s": 0.0,
+   "margin_trigger_s": 0.096
+  },
+  "source": {
+   "hand_pos_err_rmse_mm": 73.0369490238063,
+   "hand_pos_err_mean_mm": 53.37067334203127,
+   "hand_pos_err_max_mm": 197.0105511132988
+  },
+  "torque": {
+   "max_util": 0.9499999999729198,
+   "joint": "right_wrist_pitch_joint",
+   "t": 2.168,
+   "joints": [
+    {
+     "joint": "right_wrist_pitch_joint",
+     "max_util": 0.9499999999729198,
+     "peak_nm": 4.749999999864599,
+     "limit_nm": 5.0,
+     "t": 2.168
+    },
+    {
+     "joint": "right_wrist_yaw_joint",
+     "max_util": 0.9499999997929931,
+     "peak_nm": 4.749999998964966,
+     "limit_nm": 5.0,
+     "t": 2.088
+    },
+    {
+     "joint": "waist_roll_joint",
+     "max_util": 0.9499999997334285,
+     "peak_nm": 47.499999986671426,
+     "limit_nm": 50.0,
+     "t": 2.168
+    },
+    {
+     "joint": "right_shoulder_pitch_joint",
+     "max_util": 0.949999998881637,
+     "peak_nm": 23.749999972040925,
+     "limit_nm": 25.0,
+     "t": 2.168
+    },
+    {
+     "joint": "right_shoulder_roll_joint",
+     "max_util": 0.9499999974337426,
+     "peak_nm": 23.749999935843565,
+     "limit_nm": 25.0,
+     "t": 2.17
+    }
+   ]
+  },
+  "scenario": "greet",
+  "title": "抬手打招呼",
+  "controller": "wbc",
+  "plan_kind": "dynamic",
+  "plan_time_s": 14.723961708004936,
+  "target_peak_speed_mps": 2.1956697349729586,
+  "actual_peak_speed_mps": 2.47242718708068,
+  "actual_peak_left_mps": 0.30194303903095265,
+  "actual_peak_right_mps": 2.47242718708068,
+  "realtime": {
+   "wall_time_s": 24.8913626249996,
+   "realtime_factor": 0.11650627744611255,
+   "solve_time_mean_ms": 9.180927874905796,
+   "solve_time_p95_ms": 15.52657089923741,
+   "controller_failures": 0,
+   "controller_holds": 0
+  },
+  "collision": {
+   "max_depth_mm": 0.0,
+   "hit_frames": 0,
+   "seconds": 0.0,
+   "pairs": []
+  },
+  "control_every": 1
+ },
+ "open_door": {
+  "duration_s": 2.498,
+  "steps": 1250,
+  "hand_pos_err_mm": {
+   "rmse": 21.096616639393304,
+   "mean": 18.017440655274477,
+   "max": 42.16542417916831,
+   "left_rmse": 5.768903664474679,
+   "right_rmse": 29.27207231763859
+  },
+  "hand_rot_err_deg": {
+   "rmse": 2.6926101827712956,
+   "mean": 2.5263303306416103,
+   "max": 4.816556765984763
+  },
+  "balance": {
+   "margin_min_m": 0.0334758548860261,
+   "margin_hull_min_mm": 53.4758548860261,
+   "margin_mean_m": 0.047146605734353524,
+   "foot_drift_max_mm": 3.315086849762672,
+   "foot_rot_drift_max_deg": 0.9343249747920521,
+   "ncon_min": 4,
+   "base_z_min": 0.7524063873605855,
+   "fell": false,
+   "fall_time_s": null
+  },
+  "smoothness": {
+   "joint_vel_max": 10.125885197283969,
+   "joint_vel_rms": 0.950601970471732,
+   "joint_acc_max": 303.195530199822,
+   "joint_acc_max_t": 0.552,
+   "joint_acc_rms": 11.490527659730137,
+   "joint_jerk_rms": 1907.582762527836,
+   "joint_jerk_max": 160731.48921632484,
+   "ee_acc_max": 20.07284885128445,
+   "ee_acc_max_t": 0.67,
+   "ee_acc_rms": 7.427294767095179,
+   "ee_jerk_rms": 255.72861609456368,
+   "err_acc_rms_mm": 3679.3100410449642,
+   "err_jerk_rms_mm": 354680.77749951114,
+   "base_vel_max": 0.3655012960647358,
+   "steady_joint_acc_rms": 12.788008906656335,
+   "steady_joint_jerk_rms": 2103.117192117868,
+   "steady_ee_acc_rms": 8.214962349305708,
+   "steady_ee_jerk_rms": 280.7677215845084
+  },
+  "plan": {
+   "solve_time_mean_ms": 9.376424602721817,
+   "solve_time_max_ms": 119.72266700468026,
+   "solve_time_p95_ms": 15.119125004275702,
+   "failed_steps": 0,
+   "foot_drift_max_mm": 1.8825849594423156,
+   "margin_min_m": 0.028062885503547446,
+   "hand_pos_err_mean_mm": 26.754420265349243,
+   "hand_pos_err_max_mm": 68.25810673125547
+  },
+  "torso_pitch": {
+   "cmd_peak_deg": 10.04133373152991,
+   "actual_peak_deg": 13.118793950313114,
+   "rmse_deg": 8.206052543698641,
+   "peak_err_deg": 13.118793950313112
+  },
+  "head": {
+   "x_pp_mm": 19.805482099052398,
+   "y_pp_mm": 41.920025226397264,
+   "z_pp_mm": 34.40829735160955,
+   "x_vel_rms_mps": 0.04556854451706009,
+   "pitch_pp_deg": 17.38986974972196,
+   "err_x_rmse_mm": 3.23102380975977,
+   "err_x_max_mm": 5.196967985567687,
+   "err_y_rmse_mm": 2.6128945569796285
+  },
+  "governor": {
+   "hold_s": 0.0,
+   "hold_fraction": 0.0,
+   "hold_episodes": 0,
+   "hold_max_s": 0.0,
+   "recover_s": 0.0,
+   "clamp_max_mm": 0.0,
+   "clamp_mean_mm": 0.0,
+   "deviation_rmse_mm": 0.0,
+   "deviation_max_mm": 0.0,
+   "torque_trigger_s": 0.0,
+   "margin_trigger_s": 0.0
+  },
+  "source": {
+   "hand_pos_err_rmse_mm": 21.096616639393304,
+   "hand_pos_err_mean_mm": 18.017440655274477,
+   "hand_pos_err_max_mm": 42.16542417916831
+  },
+  "torque": {
+   "max_util": 0.6373743910004479,
+   "joint": "right_wrist_pitch_joint",
+   "t": 1.746,
+   "joints": []
+  },
+  "scenario": "open_door",
+  "title": "拉开柜门",
+  "controller": "wbc",
+  "plan_kind": "dynamic",
+  "plan_time_s": 13.192907707998529,
+  "target_peak_speed_mps": 2.152744311026511,
+  "actual_peak_speed_mps": 2.436034239710546,
+  "actual_peak_left_mps": 0.1230098477292571,
+  "actual_peak_right_mps": 2.436034239710546,
+  "realtime": {
+   "wall_time_s": 21.167383958003484,
+   "realtime_factor": 0.11810623386243904,
+   "solve_time_mean_ms": 9.290974598727189,
+   "solve_time_p95_ms": 16.554912500578208,
+   "controller_failures": 0,
+   "controller_holds": 0
+  },
+  "collision": {
+   "max_depth_mm": 0.0,
+   "hit_frames": 0,
+   "seconds": 0.0,
+   "pairs": []
+  },
+  "control_every": 1
+ },
+ "fast06": {
+  "duration_s": 8.678,
+  "steps": 4340,
+  "hand_pos_err_mm": {
+   "rmse": 15.377022600970598,
+   "mean": 12.235178995695287,
+   "max": 33.83710034922155,
+   "left_rmse": 15.23678942553109,
+   "right_rmse": 15.515988403693306
+  },
+  "hand_rot_err_deg": {
+   "rmse": 2.638079339520403,
+   "mean": 2.546542304067489,
+   "max": 3.52178097998588
+  },
+  "balance": {
+   "margin_min_m": 0.03888968720603412,
+   "margin_hull_min_mm": 58.88968720603412,
+   "margin_mean_m": 0.05126160523540043,
+   "foot_drift_max_mm": 2.1683313711395735,
+   "foot_rot_drift_max_deg": 0.13898627925778875,
+   "ncon_min": 7,
+   "base_z_min": 0.7514715253928779,
+   "fell": false,
+   "fall_time_s": null
+  },
+  "smoothness": {
+   "joint_vel_max": 3.0159008796242315,
+   "joint_vel_rms": 0.34589527096088735,
+   "joint_acc_max": 24.875041060872793,
+   "joint_acc_max_t": 3.188,
+   "joint_acc_rms": 1.6803373522535485,
+   "joint_jerk_rms": 35.06816289791317,
+   "joint_jerk_max": 4484.102787343619,
+   "ee_acc_max": 2.6136528413368887,
+   "ee_acc_max_t": 4.244,
+   "ee_acc_rms": 0.9633527787435792,
+   "ee_jerk_rms": 12.262942465083897,
+   "err_acc_rms_mm": 464.5414937840097,
+   "err_jerk_rms_mm": 17495.408483146064,
+   "base_vel_max": 0.1338087033441078,
+   "steady_joint_acc_rms": 1.729937647805811,
+   "steady_joint_jerk_rms": 36.11482821235708,
+   "steady_ee_acc_rms": 0.9915739666754236,
+   "steady_ee_jerk_rms": 12.59068958123184
+  },
+  "plan": {
+   "solve_time_mean_ms": 8.787256338183493,
+   "solve_time_max_ms": 136.3890420034295,
+   "solve_time_p95_ms": 16.420458006905392,
+   "failed_steps": 0,
+   "foot_drift_max_mm": 1.4434692117754517,
+   "margin_min_m": 0.022036237611725042,
+   "hand_pos_err_mean_mm": 11.967132532441711,
+   "hand_pos_err_max_mm": 34.28043754382046
+  },
+  "torso_pitch": {
+   "cmd_peak_deg": 0.0,
+   "actual_peak_deg": 8.755046838422626,
+   "rmse_deg": 5.56644309832772,
+   "peak_err_deg": 8.755046838422626
+  },
+  "head": {
+   "x_pp_mm": 53.87081817611967,
+   "y_pp_mm": 2.404991380553251,
+   "z_pp_mm": 37.23403614814358,
+   "x_vel_rms_mps": 0.04608168173187762,
+   "pitch_pp_deg": 6.814047101614057,
+   "err_x_rmse_mm": 1.2995922741994972,
+   "err_x_max_mm": 3.2267057450264813,
+   "err_y_rmse_mm": 0.0444008884945592
+  },
+  "governor": {
+   "hold_s": 0.0,
+   "hold_fraction": 0.0,
+   "hold_episodes": 0,
+   "hold_max_s": 0.0,
+   "recover_s": 0.0,
+   "clamp_max_mm": 0.0,
+   "clamp_mean_mm": 0.0,
+   "deviation_rmse_mm": 0.0,
+   "deviation_max_mm": 0.0,
+   "torque_trigger_s": 0.0,
+   "margin_trigger_s": 0.0
+  },
+  "source": {
+   "hand_pos_err_rmse_mm": 15.377022600970598,
+   "hand_pos_err_mean_mm": 12.235178995695287,
+   "hand_pos_err_max_mm": 33.83710034922155
+  },
+  "torque": {
+   "max_util": 0.3659906020540133,
+   "joint": "right_shoulder_pitch_joint",
+   "t": 4.394,
+   "joints": []
+  },
+  "scenario": "fast06",
+  "title": "高速档 0.6 m/s",
+  "controller": "wbc",
+  "plan_kind": "dynamic",
+  "plan_time_s": 43.49788629099203,
+  "target_peak_speed_mps": 0.42380417294666345,
+  "actual_peak_speed_mps": 0.43666429941981966,
+  "actual_peak_left_mps": 0.43487006914984944,
+  "actual_peak_right_mps": 0.43666429941981966,
+  "realtime": {
+   "wall_time_s": 50.06119279199629,
+   "realtime_factor": 0.1733877983304414,
+   "solve_time_mean_ms": 6.349648211766565,
+   "solve_time_p95_ms": 9.352525307622274,
+   "controller_failures": 0,
+   "controller_holds": 0
+  },
+  "collision": {
+   "max_depth_mm": 0.0,
+   "hit_frames": 0,
+   "seconds": 0.0,
+   "pairs": []
+  },
+  "control_every": 1
+ },
+ "fast08": {
+  "duration_s": 7.8580000000000005,
+  "steps": 3930,
+  "hand_pos_err_mm": {
+   "rmse": 12.404071742701463,
+   "mean": 9.660953079148227,
+   "max": 29.758400960687148,
+   "left_rmse": 12.202431375241645,
+   "right_rmse": 12.602486267744476
+  },
+  "hand_rot_err_deg": {
+   "rmse": 2.5110680658280193,
+   "mean": 2.425997286853351,
+   "max": 3.6862879301636284
+  },
+  "balance": {
+   "margin_min_m": 0.04033559263713425,
+   "margin_hull_min_mm": 60.33559263713425,
+   "margin_mean_m": 0.05253513179741077,
+   "foot_drift_max_mm": 2.48766186289769,
+   "foot_rot_drift_max_deg": 0.30988932997047725,
+   "ncon_min": 4,
+   "base_z_min": 0.7370004300126177,
+   "fell": false,
+   "fall_time_s": null
+  },
+  "smoothness": {
+   "joint_vel_max": 4.067881870574399,
+   "joint_vel_rms": 0.47321812374713923,
+   "joint_acc_max": 219.01520826670637,
+   "joint_acc_max_t": 5.016,
+   "joint_acc_rms": 3.0657372045073146,
+   "joint_jerk_rms": 942.2956656167341,
+   "joint_jerk_max": 119642.34010568557,
+   "ee_acc_max": 4.339239164429317,
+   "ee_acc_max_t": 3.818,
+   "ee_acc_rms": 1.4066273873698578,
+   "ee_jerk_rms": 42.45836324181876,
+   "err_acc_rms_mm": 690.5290576967062,
+   "err_jerk_rms_mm": 46627.89220090848,
+   "base_vel_max": 0.13516690730516526,
+   "steady_joint_acc_rms": 3.167559909597107,
+   "steady_joint_jerk_rms": 973.7935928597582,
+   "steady_ee_acc_rms": 1.453072263153576,
+   "steady_ee_jerk_rms": 43.86690012204803
+  },
+  "plan": {
+   "solve_time_mean_ms": 8.549983609208848,
+   "solve_time_max_ms": 131.01691599877086,
+   "solve_time_p95_ms": 16.08037498954218,
+   "failed_steps": 0,
+   "foot_drift_max_mm": 1.6517248358692835,
+   "margin_min_m": 0.022036237611725042,
+   "hand_pos_err_mean_mm": 9.334188084585408,
+   "hand_pos_err_max_mm": 29.764594817868748
+  },
+  "torso_pitch": {
+   "cmd_peak_deg": 0.0,
+   "actual_peak_deg": 8.803745244108308,
+   "rmse_deg": 5.555947683645717,
+   "peak_err_deg": 8.803745244108308
+  },
+  "head": {
+   "x_pp_mm": 50.79691741663454,
+   "y_pp_mm": 3.8826731805403405,
+   "z_pp_mm": 53.5337216225853,
+   "x_vel_rms_mps": 0.053049253578742434,
+   "pitch_pp_deg": 7.500876445728328,
+   "err_x_rmse_mm": 1.452462512109323,
+   "err_x_max_mm": 3.3830130042957762,
+   "err_y_rmse_mm": 0.08427909069435162
+  },
+  "governor": {
+   "hold_s": 0.0,
+   "hold_fraction": 0.0,
+   "hold_episodes": 0,
+   "hold_max_s": 0.0,
+   "recover_s": 0.0,
+   "clamp_max_mm": 0.0,
+   "clamp_mean_mm": 0.0,
+   "deviation_rmse_mm": 0.0,
+   "deviation_max_mm": 0.0,
+   "torque_trigger_s": 0.0,
+   "margin_trigger_s": 0.0
+  },
+  "source": {
+   "hand_pos_err_rmse_mm": 12.404071742701463,
+   "hand_pos_err_mean_mm": 9.660953079148227,
+   "hand_pos_err_max_mm": 29.758400960687148
+  },
+  "torque": {
+   "max_util": 0.4171752652976977,
+   "joint": "right_shoulder_pitch_joint",
+   "t": 3.83,
+   "joints": []
+  },
+  "scenario": "fast08",
+  "title": "高速档 0.8 m/s",
+  "controller": "wbc",
+  "plan_kind": "dynamic",
+  "plan_time_s": 38.85466870800883,
+  "target_peak_speed_mps": 0.565745998894876,
+  "actual_peak_speed_mps": 0.5621103121479339,
+  "actual_peak_left_mps": 0.5621103121479339,
+  "actual_peak_right_mps": 0.561615536445189,
+  "realtime": {
+   "wall_time_s": 49.40592504100641,
+   "realtime_factor": 0.1590902304425285,
+   "solve_time_mean_ms": 6.962086100680914,
+   "solve_time_p95_ms": 9.676068602129815,
+   "controller_failures": 0,
+   "controller_holds": 0
+  },
+  "collision": {
+   "max_depth_mm": 0.0,
+   "hit_frames": 0,
+   "seconds": 0.0,
+   "pairs": []
+  },
+  "control_every": 1
+ },
+ "fast10": {
+  "duration_s": 7.3660000000000005,
+  "steps": 3684,
+  "hand_pos_err_mm": {
+   "rmse": 11.563258495376608,
+   "mean": 8.941881125081828,
+   "max": 33.034983800186716,
+   "left_rmse": 11.309691558653736,
+   "right_rmse": 11.811383107405966
+  },
+  "hand_rot_err_deg": {
+   "rmse": 2.4352353756701883,
+   "mean": 2.339352281289948,
+   "max": 3.7731329685420087
+  },
+  "balance": {
+   "margin_min_m": 0.04014969397018279,
+   "margin_hull_min_mm": 60.14969397018279,
+   "margin_mean_m": 0.05202891121229104,
+   "foot_drift_max_mm": 2.74841827413406,
+   "foot_rot_drift_max_deg": 0.2862670653797627,
+   "ncon_min": 6,
+   "base_z_min": 0.7310985802724504,
+   "fell": false,
+   "fall_time_s": null
+  },
+  "smoothness": {
+   "joint_vel_max": 5.163698560075283,
+   "joint_vel_rms": 0.5316916648029983,
+   "joint_acc_max": 204.9698619052882,
+   "joint_acc_max_t": 4.524,
+   "joint_acc_rms": 3.748252116808697,
+   "joint_jerk_rms": 1022.4063116788179,
+   "joint_jerk_max": 111100.32955982964,
+   "ee_acc_max": 8.81436871845848,
+   "ee_acc_max_t": 3.618,
+   "ee_acc_rms": 1.9415277975500267,
+   "ee_jerk_rms": 53.13965392961406,
+   "err_acc_rms_mm": 961.0276965751325,
+   "err_jerk_rms_mm": 72393.19681070067,
+   "base_vel_max": 0.12617660464660194,
+   "steady_joint_acc_rms": 3.8817606635004864,
+   "steady_joint_jerk_rms": 1058.9894839590606,
+   "steady_ee_acc_rms": 2.010578650902308,
+   "steady_ee_jerk_rms": 55.03392334128609
+  },
+  "plan": {
+   "solve_time_mean_ms": 8.335738890400437,
+   "solve_time_max_ms": 128.2132089982042,
+   "solve_time_p95_ms": 14.470791997155175,
+   "failed_steps": 0,
+   "foot_drift_max_mm": 1.9404855849299898,
+   "margin_min_m": 0.022036237611725042,
+   "hand_pos_err_mean_mm": 8.708179684867797,
+   "hand_pos_err_max_mm": 33.064289211695765
+  },
+  "torso_pitch": {
+   "cmd_peak_deg": 0.0,
+   "actual_peak_deg": 8.712822587818515,
+   "rmse_deg": 5.623289480298172,
+   "peak_err_deg": 8.712822587818515
+  },
+  "head": {
+   "x_pp_mm": 48.86490561409804,
+   "y_pp_mm": 5.954459719296151,
+   "z_pp_mm": 60.18340787472343,
+   "x_vel_rms_mps": 0.059130253373435825,
+   "pitch_pp_deg": 8.298731241668316,
+   "err_x_rmse_mm": 1.3480827903579837,
+   "err_x_max_mm": 3.545508103874745,
+   "err_y_rmse_mm": 0.06362965849104453
+  },
+  "governor": {
+   "hold_s": 0.0,
+   "hold_fraction": 0.0,
+   "hold_episodes": 0,
+   "hold_max_s": 0.0,
+   "recover_s": 0.0,
+   "clamp_max_mm": 0.0,
+   "clamp_mean_mm": 0.0,
+   "deviation_rmse_mm": 0.0,
+   "deviation_max_mm": 0.0,
+   "torque_trigger_s": 0.0,
+   "margin_trigger_s": 0.0
+  },
+  "source": {
+   "hand_pos_err_rmse_mm": 11.563258495376608,
+   "hand_pos_err_mean_mm": 8.941881125081828,
+   "hand_pos_err_max_mm": 33.034983800186716
+  },
+  "torque": {
+   "max_util": 0.445048390101659,
+   "joint": "right_shoulder_pitch_joint",
+   "t": 3.584,
+   "joints": []
+  },
+  "scenario": "fast10",
+  "title": "高速档 1.0 m/s",
+  "controller": "wbc",
+  "plan_kind": "dynamic",
+  "plan_time_s": 35.43231133300287,
+  "target_peak_speed_mps": 0.712127847224291,
+  "actual_peak_speed_mps": 0.7108621501203315,
+  "actual_peak_left_mps": 0.7108621501203315,
+  "actual_peak_right_mps": 0.7086395282074912,
+  "realtime": {
+   "wall_time_s": 46.72437870800786,
+   "realtime_factor": 0.15769070030967014,
+   "solve_time_mean_ms": 6.9544669972100905,
+   "solve_time_p95_ms": 9.808310640801208,
+   "controller_failures": 0,
+   "controller_holds": 0
+  },
+  "collision": {
+   "max_depth_mm": 0.0,
+   "hit_frames": 0,
+   "seconds": 0.0,
+   "pairs": []
+  },
+  "control_every": 1
+ },
+ "fast10_dir": {
+  "duration_s": 6.898000000000001,
+  "steps": 3450,
+  "hand_pos_err_mm": {
+   "rmse": 12.782824015719774,
+   "mean": 9.623754660035287,
+   "max": 38.52749161570109,
+   "left_rmse": 12.697584121851266,
+   "right_rmse": 12.867499255964038
+  },
+  "hand_rot_err_deg": {
+   "rmse": 2.2564565531406324,
+   "mean": 2.1385875068936913,
+   "max": 3.6125163959813675
+  },
+  "balance": {
+   "margin_min_m": 0.03773580938660538,
+   "margin_hull_min_mm": 57.73580938660538,
+   "margin_mean_m": 0.046458680151646954,
+   "foot_drift_max_mm": 6.325097137568175,
+   "foot_rot_drift_max_deg": 0.3517234040848203,
+   "ncon_min": 4,
+   "base_z_min": 0.6603300925188594,
+   "fell": false,
+   "fall_time_s": null
+  },
+  "smoothness": {
+   "joint_vel_max": 7.053526922641411,
+   "joint_vel_rms": 0.8485037155499073,
+   "joint_acc_max": 290.0082604725896,
+   "joint_acc_max_t": 1.958,
+   "joint_acc_rms": 6.888162299656796,
+   "joint_jerk_rms": 2979.7739870316964,
+   "joint_jerk_max": 158999.6493667265,
+   "ee_acc_max": 9.935164628682184,
+   "ee_acc_max_t": 3.358,
+   "ee_acc_rms": 2.4872122119551126,
+   "ee_jerk_rms": 214.52383448986163,
+   "err_acc_rms_mm": 1474.9499255801732,
+   "err_jerk_rms_mm": 161737.44400532794,
+   "base_vel_max": 0.24275677662753659,
+   "steady_joint_acc_rms": 7.151934956417049,
+   "steady_joint_jerk_rms": 3094.0527171126037,
+   "steady_ee_acc_rms": 2.5824694513377735,
+   "steady_ee_jerk_rms": 222.75207885068897
+  },
+  "plan": {
+   "solve_time_mean_ms": 8.687976610507695,
+   "solve_time_max_ms": 142.14858299237676,
+   "solve_time_p95_ms": 15.576249992591329,
+   "failed_steps": 0,
+   "foot_drift_max_mm": 4.373910591350307,
+   "margin_min_m": 0.022036237611725042,
+   "hand_pos_err_mean_mm": 8.716927042204155,
+   "hand_pos_err_max_mm": 40.64356225957446
+  },
+  "torso_pitch": {
+   "cmd_peak_deg": 0.0,
+   "actual_peak_deg": 9.940583352059232,
+   "rmse_deg": 5.973742658514665,
+   "peak_err_deg": 9.940583352059232
+  },
+  "head": {
+   "x_pp_mm": 38.66764761219175,
+   "y_pp_mm": 1.550891459657155,
+   "z_pp_mm": 131.0016282106059,
+   "x_vel_rms_mps": 0.05701932395487557,
+   "pitch_pp_deg": 13.319514500159851,
+   "err_x_rmse_mm": 2.3933595207649154,
+   "err_x_max_mm": 8.719091785052106,
+   "err_y_rmse_mm": 0.13342940075480364
+  },
+  "governor": {
+   "hold_s": 0.0,
+   "hold_fraction": 0.0,
+   "hold_episodes": 0,
+   "hold_max_s": 0.0,
+   "recover_s": 0.0,
+   "clamp_max_mm": 0.0,
+   "clamp_mean_mm": 0.0,
+   "deviation_rmse_mm": 0.0,
+   "deviation_max_mm": 0.0,
+   "torque_trigger_s": 0.0,
+   "margin_trigger_s": 0.0
+  },
+  "source": {
+   "hand_pos_err_rmse_mm": 12.782824015719774,
+   "hand_pos_err_mean_mm": 9.623754660035287,
+   "hand_pos_err_max_mm": 38.52749161570109
+  },
+  "torque": {
+   "max_util": 0.5110147431821236,
+   "joint": "left_shoulder_pitch_joint",
+   "t": 3.352,
+   "joints": []
+  },
+  "scenario": "fast10_dir",
+  "title": "1.0 m/s 前后推拉",
+  "controller": "wbc",
+  "plan_kind": "dynamic",
+  "plan_time_s": 33.62750979200064,
+  "target_peak_speed_mps": 0.8271296962088225,
+  "actual_peak_speed_mps": 0.9160218000904392,
+  "actual_peak_left_mps": 0.9114427787653833,
+  "actual_peak_right_mps": 0.9160218000904392,
+  "realtime": {
+   "wall_time_s": 44.898997084004804,
+   "realtime_factor": 0.15367826562117384,
+   "solve_time_mean_ms": 7.159326424332086,
+   "solve_time_p95_ms": 10.365016691503113,
+   "controller_failures": 0,
+   "controller_holds": 0
+  },
+  "collision": {
+   "max_depth_mm": 0.0,
+   "hit_frames": 0,
+   "seconds": 0.0,
+   "pairs": []
+  },
+  "control_every": 1
+ },
+ "take01": {
+  "duration_s": 4.756,
+  "steps": 2379,
+  "hand_pos_err_mm": {
+   "rmse": 6.505041556133169,
+   "mean": 5.221640793514128,
+   "max": 23.67439726020053,
+   "left_rmse": 4.325616274192277,
+   "right_rmse": 8.119124037880061
+  },
+  "hand_rot_err_deg": {
+   "rmse": 1.9684959160612656,
+   "mean": 1.7734110054223307,
+   "max": 3.9454768944465983
+  },
+  "balance": {
+   "margin_min_m": 0.039438041979413904,
+   "margin_hull_min_mm": 59.4380419794139,
+   "margin_mean_m": 0.04574553478298986,
+   "foot_drift_max_mm": 1.9620523958847331,
+   "foot_rot_drift_max_deg": 0.32570723790365796,
+   "ncon_min": 5,
+   "base_z_min": 0.7594711559656944,
+   "fell": false,
+   "fall_time_s": null
+  },
+  "smoothness": {
+   "joint_vel_max": 6.990687990594529,
+   "joint_vel_rms": 0.5045905247103625,
+   "joint_acc_max": 247.18238990638793,
+   "joint_acc_max_t": 1.208,
+   "joint_acc_rms": 5.020590071233305,
+   "joint_jerk_rms": 1455.7962649159365,
+   "joint_jerk_max": 131760.77406049494,
+   "ee_acc_max": 8.256310273402454,
+   "ee_acc_max_t": 2.888,
+   "ee_acc_rms": 3.0662899000112653,
+   "ee_jerk_rms": 189.03929094927312,
+   "err_acc_rms_mm": 567.8704718181514,
+   "err_jerk_rms_mm": 88174.21901026016,
+   "base_vel_max": 0.09307012435399202,
+   "steady_joint_acc_rms": 5.306973643920469,
+   "steady_joint_jerk_rms": 1538.9742332280957,
+   "steady_ee_acc_rms": 3.2412697004386266,
+   "steady_ee_jerk_rms": 199.84292465037197
+  },
+  "plan": {
+   "solve_time_mean_ms": 9.34129768346307,
+   "solve_time_max_ms": 176.4334159961436,
+   "solve_time_p95_ms": 15.641125006368384,
+   "failed_steps": 0,
+   "foot_drift_max_mm": 1.598130725400447,
+   "margin_min_m": 0.028062885503547446,
+   "hand_pos_err_mean_mm": 6.450781081153097,
+   "hand_pos_err_max_mm": 32.660444679720996
+  },
+  "torso_pitch": {
+   "cmd_peak_deg": 0.0,
+   "actual_peak_deg": 6.381476508836056,
+   "rmse_deg": 5.192175613925785,
+   "peak_err_deg": 6.381476508836056
+  },
+  "head": {
+   "x_pp_mm": 15.410230450082496,
+   "y_pp_mm": 31.285726450115604,
+   "z_pp_mm": 22.106045365388958,
+   "x_vel_rms_mps": 0.01751691280932509,
+   "pitch_pp_deg": 3.6418866420981586,
+   "err_x_rmse_mm": 1.2099375141233863,
+   "err_x_max_mm": 2.330865329050254,
+   "err_y_rmse_mm": 0.33137658364217426
+  },
+  "governor": {
+   "hold_s": 0.0,
+   "hold_fraction": 0.0,
+   "hold_episodes": 0,
+   "hold_max_s": 0.0,
+   "recover_s": 0.0,
+   "clamp_max_mm": 0.0,
+   "clamp_mean_mm": 0.0,
+   "deviation_rmse_mm": 1.553402726412973e-18,
+   "deviation_max_mm": 5.749850312562652e-17,
+   "torque_trigger_s": 0.0,
+   "margin_trigger_s": 0.0
+  },
+  "source": {
+   "hand_pos_err_rmse_mm": 6.505041556133169,
+   "hand_pos_err_mean_mm": 5.221640793514128,
+   "hand_pos_err_max_mm": 23.67439726020053
+  },
+  "torque": {
+   "max_util": 0.932118214195528,
+   "joint": "right_wrist_pitch_joint",
+   "t": 1.9100000000000001,
+   "joints": [
+    {
+     "joint": "right_wrist_pitch_joint",
+     "max_util": 0.932118214195528,
+     "peak_nm": 4.66059107097764,
+     "limit_nm": 5.0,
+     "t": 1.9100000000000001
+    }
+   ]
+  },
+  "scenario": "take01",
+  "title": "FBX take01 · 右手抬起挥动",
+  "controller": "wbc",
+  "plan_kind": "dynamic",
+  "plan_time_s": 24.876414415994077,
+  "target_peak_speed_mps": 1.4438181745917154,
+  "actual_peak_speed_mps": 1.4262544902339873,
+  "actual_peak_left_mps": 0.056063350070099674,
+  "actual_peak_right_mps": 1.4262544902339873,
+  "realtime": {
+   "wall_time_s": 35.714100916011375,
+   "realtime_factor": 0.13322468935139536,
+   "solve_time_mean_ms": 8.28485962080737,
+   "solve_time_p95_ms": 13.178279402200122,
+   "controller_failures": 0,
+   "controller_holds": 0
+  },
+  "collision": {
+   "max_depth_mm": 0.0,
+   "hit_frames": 0,
+   "seconds": 0.0,
+   "pairs": []
+  },
+  "control_every": 1
+ },
+ "take02": {
+  "duration_s": 4.756,
+  "steps": 2379,
+  "hand_pos_err_mm": {
+   "rmse": 4.544113974751733,
+   "mean": 3.9592544951771993,
+   "max": 12.800903595726027,
+   "left_rmse": 4.094439970020944,
+   "right_rmse": 4.953130824333522
+  },
+  "hand_rot_err_deg": {
+   "rmse": 2.154143699632674,
+   "mean": 1.7415573263019144,
+   "max": 6.030103575076818
+  },
+  "balance": {
+   "margin_min_m": 0.041548559154784184,
+   "margin_hull_min_mm": 61.54855915478418,
+   "margin_mean_m": 0.049961956477644606,
+   "foot_drift_max_mm": 2.0431820959336173,
+   "foot_rot_drift_max_deg": 0.4111239792522094,
+   "ncon_min": 5,
+   "base_z_min": 0.759863018965316,
+   "fell": false,
+   "fall_time_s": null
+  },
+  "smoothness": {
+   "joint_vel_max": 3.519997850448985,
+   "joint_vel_rms": 0.37990975981322617,
+   "joint_acc_max": 320.2788718679463,
+   "joint_acc_max_t": 1.226,
+   "joint_acc_rms": 4.03314909226155,
+   "joint_jerk_rms": 1527.4972291093325,
+   "joint_jerk_max": 183552.1036115004,
+   "ee_acc_max": 9.03194565084366,
+   "ee_acc_max_t": 1.1440000000000001,
+   "ee_acc_rms": 3.582467178545719,
+   "ee_jerk_rms": 174.39529415181235,
+   "err_acc_rms_mm": 314.7877313062405,
+   "err_jerk_rms_mm": 95766.85036732732,
+   "base_vel_max": 0.14197227450713418,
+   "steady_joint_acc_rms": 4.2629048567481505,
+   "steady_joint_jerk_rms": 1614.7718178162097,
+   "steady_ee_acc_rms": 3.7867250152565646,
+   "steady_ee_jerk_rms": 184.35838647209934
+  },
+  "plan": {
+   "solve_time_mean_ms": 8.733154082247133,
+   "solve_time_max_ms": 142.3252499953378,
+   "solve_time_p95_ms": 15.576083998894319,
+   "failed_steps": 0,
+   "foot_drift_max_mm": 1.6094360961450185,
+   "margin_min_m": 0.028062885503547446,
+   "hand_pos_err_mean_mm": 4.344536869758396,
+   "hand_pos_err_max_mm": 13.108317498452307
+  },
+  "torso_pitch": {
+   "cmd_peak_deg": 0.0,
+   "actual_peak_deg": 5.9677982588840655,
+   "rmse_deg": 4.043077954658919,
+   "peak_err_deg": 5.9677982588840655
+  },
+  "head": {
+   "x_pp_mm": 28.268740678031314,
+   "y_pp_mm": 4.885958119840975,
+   "z_pp_mm": 27.234092254890818,
+   "x_vel_rms_mps": 0.028066171348828106,
+   "pitch_pp_deg": 4.503062009305322,
+   "err_x_rmse_mm": 0.715120793946527,
+   "err_x_max_mm": 2.20830352163226,
+   "err_y_rmse_mm": 0.1423120469812663
+  },
+  "governor": {
+   "hold_s": 0.0,
+   "hold_fraction": 0.0,
+   "hold_episodes": 0,
+   "hold_max_s": 0.0,
+   "recover_s": 0.0,
+   "clamp_max_mm": 0.0,
+   "clamp_mean_mm": 0.0,
+   "deviation_rmse_mm": 8.61672797158082e-19,
+   "deviation_max_mm": 3.8332335417084353e-17,
+   "torque_trigger_s": 0.0,
+   "margin_trigger_s": 0.0
+  },
+  "source": {
+   "hand_pos_err_rmse_mm": 4.544113974751733,
+   "hand_pos_err_mean_mm": 3.9592544951771993,
+   "hand_pos_err_max_mm": 12.800903595726027
+  },
+  "torque": {
+   "max_util": 0.3728687978736763,
+   "joint": "left_shoulder_pitch_joint",
+   "t": 1.968,
+   "joints": []
+  },
+  "scenario": "take02",
+  "title": "FBX take02 · 双手前推",
+  "controller": "wbc",
+  "plan_kind": "dynamic",
+  "plan_time_s": 23.798118708000402,
+  "target_peak_speed_mps": 1.2567433664833305,
+  "actual_peak_speed_mps": 1.2561746048488118,
+  "actual_peak_left_mps": 1.1327896232700512,
+  "actual_peak_right_mps": 1.2561746048488118,
+  "realtime": {
+   "wall_time_s": 32.890301332998206,
+   "realtime_factor": 0.14466270624363026,
+   "solve_time_mean_ms": 7.471484551841157,
+   "solve_time_p95_ms": 11.356078504468313,
+   "controller_failures": 0,
+   "controller_holds": 0
+  },
+  "collision": {
+   "max_depth_mm": 0.0,
+   "hit_frames": 0,
+   "seconds": 0.0,
+   "pairs": []
+  },
+  "control_every": 1
+ },
+ "take03": {
+  "duration_s": 4.256,
+  "steps": 2129,
+  "hand_pos_err_mm": {
+   "rmse": 5.1819627924491725,
+   "mean": 4.788333880270222,
+   "max": 11.462118103034557,
+   "left_rmse": 3.002464878384355,
+   "right_rmse": 6.685108930954204
+  },
+  "hand_rot_err_deg": {
+   "rmse": 7.602927097964524,
+   "mean": 3.287198180320634,
+   "max": 49.2142128299355
+  },
+  "balance": {
+   "margin_min_m": 0.04002225289740208,
+   "margin_hull_min_mm": 60.022252897402076,
+   "margin_mean_m": 0.044593435427317744,
+   "foot_drift_max_mm": 1.820936511198947,
+   "foot_rot_drift_max_deg": 1.0714265475256308,
+   "ncon_min": 4,
+   "base_z_min": 0.7633100915469265,
+   "fell": false,
+   "fall_time_s": null
+  },
+  "smoothness": {
+   "joint_vel_max": 14.448216197249794,
+   "joint_vel_rms": 0.7582637601040069,
+   "joint_acc_max": 342.52925199076043,
+   "joint_acc_max_t": 1.614,
+   "joint_acc_rms": 18.08148708356058,
+   "joint_jerk_rms": 2165.4295129580123,
+   "joint_jerk_max": 191217.98929616227,
+   "ee_acc_max": 18.407613751190354,
+   "ee_acc_max_t": 1.616,
+   "ee_acc_rms": 3.5940434890846693,
+   "ee_jerk_rms": 347.6356158544071,
+   "err_acc_rms_mm": 1059.1983474058325,
+   "err_jerk_rms_mm": 147714.0172406119,
+   "base_vel_max": 0.08439080825553809,
+   "steady_joint_acc_rms": 19.247320278478814,
+   "steady_joint_jerk_rms": 2305.1310226896776,
+   "steady_ee_acc_rms": 3.8258525053840846,
+   "steady_ee_jerk_rms": 370.0738782493704
+  },
+  "plan": {
+   "solve_time_mean_ms": 7.911513442653806,
+   "solve_time_max_ms": 24.924458004534245,
+   "solve_time_p95_ms": 12.801666001905687,
+   "failed_steps": 0,
+   "foot_drift_max_mm": 1.695761962601186,
+   "margin_min_m": 0.028062885503547446,
+   "hand_pos_err_mean_mm": 5.527482138037521,
+   "hand_pos_err_max_mm": 14.618179260396099
+  },
+  "torso_pitch": {
+   "cmd_peak_deg": 0.0,
+   "actual_peak_deg": 6.082640586578411,
+   "rmse_deg": 5.229437604379165,
+   "peak_err_deg": 6.082640586578411
+  },
+  "head": {
+   "x_pp_mm": 12.796992165813737,
+   "y_pp_mm": 20.526970306006135,
+   "z_pp_mm": 13.164721223581699,
+   "x_vel_rms_mps": 0.018200010239206463,
+   "pitch_pp_deg": 2.2583285236945017,
+   "err_x_rmse_mm": 1.271633767185707,
+   "err_x_max_mm": 1.8586135309767715,
+   "err_y_rmse_mm": 0.7958829075140027
+  },
+  "governor": {
+   "hold_s": 0.0,
+   "hold_fraction": 0.0,
+   "hold_episodes": 0,
+   "hold_max_s": 0.0,
+   "recover_s": 0.0,
+   "clamp_max_mm": 0.0,
+   "clamp_mean_mm": 0.0,
+   "deviation_rmse_mm": 3.687463875106755e-18,
+   "deviation_max_mm": 1.5332934166833741e-16,
+   "torque_trigger_s": 0.0,
+   "margin_trigger_s": 0.0
+  },
+  "source": {
+   "hand_pos_err_rmse_mm": 5.1819627924491725,
+   "hand_pos_err_mean_mm": 4.788333880270222,
+   "hand_pos_err_max_mm": 11.462118103034557
+  },
+  "torque": {
+   "max_util": 0.9499999994212385,
+   "joint": "right_wrist_pitch_joint",
+   "t": 1.97,
+   "joints": [
+    {
+     "joint": "right_wrist_pitch_joint",
+     "max_util": 0.9499999994212385,
+     "peak_nm": 4.749999997106192,
+     "limit_nm": 5.0,
+     "t": 1.97
+    },
+    {
+     "joint": "right_wrist_yaw_joint",
+     "max_util": 0.9499999985545523,
+     "peak_nm": 4.749999992772762,
+     "limit_nm": 5.0,
+     "t": 1.714
+    },
+    {
+     "joint": "right_shoulder_roll_joint",
+     "max_util": 0.9499999970651761,
+     "peak_nm": 23.749999926629403,
+     "limit_nm": 25.0,
+     "t": 1.614
+    },
+    {
+     "joint": "right_shoulder_pitch_joint",
+     "max_util": 0.949999990643287,
+     "peak_nm": 23.749999766082176,
+     "limit_nm": 25.0,
+     "t": 1.614
+    }
+   ]
+  },
+  "scenario": "take03",
+  "title": "FBX take03 · 右手前上举",
+  "controller": "wbc",
+  "plan_kind": "dynamic",
+  "plan_time_s": 18.767500500005553,
+  "target_peak_speed_mps": 1.3522719533453014,
+  "actual_peak_speed_mps": 1.3137891491546208,
+  "actual_peak_left_mps": 0.1012374259376185,
+  "actual_peak_right_mps": 1.3137891491546208,
+  "realtime": {
+   "wall_time_s": 28.487240540998755,
+   "realtime_factor": 0.1494704267291842,
+   "solve_time_mean_ms": 7.3924566558990366,
+   "solve_time_p95_ms": 10.44860840192996,
+   "controller_failures": 0,
+   "controller_holds": 0
+  },
+  "collision": {
+   "max_depth_mm": 0.0,
+   "hit_frames": 0,
+   "seconds": 0.0,
+   "pairs": []
+  },
+  "control_every": 1
+ },
+ "_invalid": true,
+ "_invalid_reason": "non-causal: offline plan / analytic future derivatives / t+0.15s preview; retained for history only"
+}

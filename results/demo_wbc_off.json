@@ -1,0 +1,137 @@
+{
+ "demo": {
+  "duration_s": 3.498,
+  "steps": 1750,
+  "hand_pos_err_mm": {
+   "rmse": 28.105921960111715,
+   "mean": 24.59239024614904,
+   "max": 43.890445921318616,
+   "left_rmse": 28.108306569348002,
+   "right_rmse": 28.103537148539285
+  },
+  "hand_rot_err_deg": {
+   "rmse": 8.428563584872759,
+   "mean": 6.809823061350235,
+   "max": 16.512915011500365
+  },
+  "balance": {
+   "margin_min_m": 0.03667871092199333,
+   "margin_hull_min_mm": 56.67871092199333,
+   "margin_mean_m": 0.05299155375778823,
+   "foot_drift_max_mm": 8.653266889418404,
+   "foot_rot_drift_max_deg": 0.6275872136653602,
+   "ncon_min": 0,
+   "base_z_min": 0.5618741232103985,
+   "tilt_max_deg": 8.832836953027256,
+   "head_z_min_m": 0.9910756767719744,
+   "both_feet_air_max_s": 0.002,
+   "fell": false,
+   "fall_reason": null,
+   "fall_time_s": null
+  },
+  "smoothness": {
+   "joint_vel_max": 9.295781887164042,
+   "joint_vel_rms": 1.2507044356159291,
+   "joint_acc_max": 617.5433226704619,
+   "joint_acc_max_t": 2.564,
+   "joint_acc_rms": 14.152332010629458,
+   "joint_jerk_rms": 5180.849077501227,
+   "joint_jerk_max": 349873.99160589493,
+   "ee_acc_max": 17.89611983221039,
+   "ee_acc_max_t": 2.742,
+   "ee_acc_rms": 2.9955277415929102,
+   "ee_jerk_rms": 180.61525145432506,
+   "err_acc_rms_mm": 2154.5087450576816,
+   "err_jerk_rms_mm": 151554.8483920331,
+   "base_vel_max": 0.8706564847675439,
+   "steady_joint_acc_rms": 15.286245371474713,
+   "steady_joint_jerk_rms": 5596.487028766708,
+   "steady_ee_acc_rms": 3.233675899406062,
+   "steady_ee_jerk_rms": 195.0437771965535,
+   "joint_acc_rms_32hz": 12.715887654878737,
+   "joint_jerk_rms_32hz": 350.6939460311641
+  },
+  "plan": {
+   "solve_time_mean_ms": 1.368679397456747,
+   "solve_time_max_ms": 36.44291599630378,
+   "solve_time_p95_ms": 1.5290854513295926,
+   "failed_steps": 0,
+   "foot_drift_max_mm": 0.4177212147784375,
+   "margin_min_m": -8.929228855300564e-06,
+   "hand_pos_err_mean_mm": 31.687096765665814,
+   "hand_pos_err_max_mm": 87.00421957122182
+  },
+  "torso_pitch": {
+   "cmd_peak_deg": 0.0,
+   "actual_peak_deg": 11.90448847611501,
+   "rmse_deg": 5.777754712979744,
+   "peak_err_deg": 11.90448847611501
+  },
+  "head": {
+   "x_pp_mm": 31.786128865939347,
+   "y_pp_mm": 2.702721484237855,
+   "z_pp_mm": 225.18459983612416,
+   "x_vel_rms_mps": 0.05417042454719565,
+   "pitch_pp_deg": 12.250746853285202,
+   "err_x_rmse_mm": 79.18522926127883,
+   "err_x_max_mm": 120.04406152667369,
+   "err_y_rmse_mm": 0.7849637909248611
+  },
+  "head_body": {
+   "x_pp_mm": 115.07522900257786,
+   "y_pp_mm": 2.4215632428548153,
+   "z_pp_mm": 9.110952249955062
+  },
+  "governor": {
+   "hold_s": 0.0,
+   "hold_fraction": 0.0,
+   "hold_episodes": 0,
+   "hold_max_s": 0.0,
+   "recover_s": 0.0,
+   "clamp_max_mm": 0.0,
+   "clamp_mean_mm": 0.0,
+   "deviation_rmse_mm": 0.0,
+   "deviation_max_mm": 0.0,
+   "torque_trigger_s": 0.0,
+   "margin_trigger_s": 0.0
+  },
+  "source": {
+   "hand_pos_err_rmse_mm": 28.105921960111715,
+   "hand_pos_err_mean_mm": 24.59239024614904,
+   "hand_pos_err_max_mm": 43.890445921318616
+  },
+  "torque": {
+   "max_util": 0.704855257781872,
+   "joint": "left_wrist_yaw_joint",
+   "t": 1.8960000000000001,
+   "joints": []
+  },
+  "scenario": "demo",
+  "title": "默认综合动作",
+  "governor_mode": "off",
+  "controller": "wbc",
+  "plan_kind": "kinematic",
+  "plan_time_s": 2.929395207989728,
+  "target_peak_speed_mps": 0.7165586569818218,
+  "actual_peak_speed_mps": 0.7112364989717829,
+  "actual_peak_left_mps": 0.7109998700117971,
+  "actual_peak_right_mps": 0.7112364989717829,
+  "realtime": {
+   "wall_time_s": 4.753924125019694,
+   "realtime_factor": 0.7362338792030049,
+   "solve_time_mean_ms": 1.8267655110518848,
+   "solve_time_p95_ms": 2.1389641071436927,
+   "controller_failures": 0,
+   "controller_holds": 0
+  },
+  "collision": {
+   "max_depth_mm": 0.0,
+   "hit_frames": 0,
+   "seconds": 0.0,
+   "pairs": []
+  },
+  "control_every": 1
+ },
+ "_invalid": true,
+ "_invalid_reason": "non-causal: offline plan / analytic future derivatives / t+0.15s preview; retained for history only"
+}

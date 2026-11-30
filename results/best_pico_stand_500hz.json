@@ -1,0 +1,121 @@
+{
+ "frozen_at": "2026-11-27",
+ "note": "当前最佳：500 Hz bench（control_every=1，kinematic 规划参考）在 pico_stand 90 s PICO 全身动作上的三模式结果。bench/viz 默认 governor=off（下表 off 列，手位 RMSE 27.6 mm 最佳），full/soft 仅用于治理器对照。性能精简后复算，指标与冻结前一致（full 最长保持 46.4→43.4 s，其余不变）。",
+ "default_governor": "off",
+ "git_commit": "8546263f7daba8e68412eaf86e6dab2b62360a6a",
+ "git_dirty": true,
+ "env": {
+  "python": "3.11",
+  "mujoco_timestep_s": 0.002,
+  "control_every": 1,
+  "plan_kind": "kinematic"
+ },
+ "source_files": {
+  "full": {
+   "path": "results/pico_stand_wbc_full.json",
+   "sha256": "f93b6e2c317d098e3964d58f7cf11d814ef2d73d660c6d1e77f2819426c17977"
+  },
+  "soft": {
+   "path": "results/pico_stand_wbc_soft.json",
+   "sha256": "4fff1f8c688df0500b7a476ec5a429ca52ced75c15581c17840d9c302a690443"
+  },
+  "off": {
+   "path": "results/pico_stand_wbc_off.json",
+   "sha256": "e46e030c179ff86f176f31eb6e5e6868008981af3bf43a9f33159b1c5e918d7a"
+  }
+ },
+ "metrics": {
+  "full": {
+   "fell": false,
+   "fall_reason": null,
+   "source_rmse_mm": 296.5290196341321,
+   "hand_pos_rmse_mm": 123.61833112618847,
+   "hand_rot_rmse_deg": 2.5988603836017248,
+   "head_body_pp_mm": [
+    318.59688557121234,
+    237.71414629722997,
+    102.34109289114429
+   ],
+   "margin_min_mm": 30.429973598479776,
+   "base_z_min_m": 0.35142232705883536,
+   "head_z_min_m": 0.5954488073736204,
+   "joint_acc_rms_32hz": 6.819448926021793,
+   "joint_jerk_rms_32hz": 234.11518100648823,
+   "ee_acc_rms": 7.768944714712965,
+   "governor_hold_fraction": 0.6726493799323563,
+   "governor_hold_max_s": 43.35,
+   "governor_clamp_max_mm": 563.2700565731792,
+   "qp_failures": 0,
+   "duration_s": 91.298
+  },
+  "soft": {
+   "fell": false,
+   "fall_reason": null,
+   "source_rmse_mm": 35.498568618980606,
+   "hand_pos_rmse_mm": 35.498568618980606,
+   "hand_rot_rmse_deg": 3.5958838508426454,
+   "head_body_pp_mm": [
+    315.145273300483,
+    255.62866615434532,
+    102.81522816114585
+   ],
+   "margin_min_mm": 34.52726145640307,
+   "base_z_min_m": 0.30843231412676586,
+   "head_z_min_m": 0.5110259272648023,
+   "joint_acc_rms_32hz": 8.110857632247527,
+   "joint_jerk_rms_32hz": 310.84266573430125,
+   "ee_acc_rms": 12.545965477133553,
+   "governor_hold_fraction": 0.06717023675310034,
+   "governor_hold_max_s": 1.58,
+   "governor_clamp_max_mm": 69.4411076199345,
+   "qp_failures": 0,
+   "duration_s": 91.298
+  },
+  "off": {
+   "fell": false,
+   "fall_reason": null,
+   "source_rmse_mm": 27.55610962729952,
+   "hand_pos_rmse_mm": 27.55610962729952,
+   "hand_rot_rmse_deg": 5.77972551182345,
+   "head_body_pp_mm": [
+    325.7184628945336,
+    235.5322713102797,
+    102.30701721800156
+   ],
+   "margin_min_mm": 25.593716140178966,
+   "base_z_min_m": 0.28819438441662154,
+   "head_z_min_m": 0.5015000417305959,
+   "joint_acc_rms_32hz": 8.50233153936591,
+   "joint_jerk_rms_32hz": 323.85724883609805,
+   "ee_acc_rms": 12.32235747444541,
+   "governor_hold_fraction": 0.0,
+   "governor_hold_max_s": 0.0,
+   "governor_clamp_max_mm": 0.0,
+   "qp_failures": 0,
+   "duration_s": 91.298
+  }
+ },
+ "timing": {
+  "note": "Apple M2 单进程串行；burst=500 步短时，full_run=91 s 全程 bench",
+  "burst_off": {
+   "step_ms": 2.81,
+   "qp_mean_ms": 2.01,
+   "qp_p95_ms": 2.16,
+   "realtime_factor": 0.71
+  },
+  "full_run_off": {
+   "step_ms": 3.73,
+   "wall_time_s": 170.4677734170109,
+   "qp_mean_ms": 2.564130648813131,
+   "qp_p95_ms": 3.208962648932356,
+   "realtime_factor": 0.5355851030954406,
+   "plan_time_s": 119.83110462501645
+  },
+  "before_trim": {
+   "step_ms": 4.29,
+   "qp_mean_ms": 2.39
+  }
+ },
+ "_invalid": true,
+ "_invalid_reason": "non-causal: offline plan / analytic future derivatives / t+0.15s preview; retained for history only"
+}

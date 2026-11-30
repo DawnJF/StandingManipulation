@@ -29,6 +29,11 @@ class Scenario:
     right_rpy_deg: Optional[Tuple[Rpy, ...]] = None  # None = 左手 roll/yaw 取反
     base_dz: Tuple[float, ...] = ()  # 骨盆高度偏移，缺省全 0
     torso_pitch_deg: Tuple[float, ...] = ()  # 躯干世界系前倾角，缺省全 0（直立）
+    # 可选的腕部四元数关键帧（相对初始手姿态的世界系偏移，xyzw）。
+    # 给出时用 SLERP 插值；否则用 RPY 样条。大角度手腕动作在 RPY 空间
+    # 会经过 ±90° 万向锁，样条会走出错误的中间姿态。
+    left_quat: Optional[Tuple[Tuple[float, float, float, float], ...]] = None
+    right_quat: Optional[Tuple[Tuple[float, float, float, float], ...]] = None
     com_bias_x: float = 0.0  # CoM 目标前后偏置（负值向后）
     interp: str = "cubic"  # 位置插值：cubic 或 minjerk
     support_lookahead: float = 0.2  # 支撑约束的 CoM 速度前瞻 [s]
@@ -38,6 +43,7 @@ class Scenario:
     base_angvel_limit: float = 0.6  # 基座角速度限幅 [rad/s]
     replay_k: float = 1.0  # 回放位置伺服附加增益
     reach_lateral: float = 0.0  # 首/末段横向外让量 [m]
+    approach_s: float = 0.0  # pre_hold 内从初始手位过渡到第 0 帧的时间 [s]
 
     @property
     def duration(self) -> float:

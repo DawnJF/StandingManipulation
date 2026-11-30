@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # PICO 手柄遥操作：配置 adb 端口映射后启动 G1 实时跟踪。
-# 用法：./scripts/pico.sh [--monitor] [--controller wbc] [--scale 1.0] [--yaw 180]
+# 用法：./scripts/pico.sh [--monitor] [--scale 1.0] [--yaw 180] [--control-every 2]
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PY="${PYTHON:-python}"
