@@ -1,4 +1,9 @@
-"""控制器接口与动力学 WBC 实现。"""
+"""控制器接口与动力学 WBC 实现。
+
+控制器只依赖 `RobotState`（仿真和真机都来自 `FixedFootEstimator`）+ 模型，
+不直接读 `plant.data`，也不读仿真真值。仿真与真机因此走完全相同的求解
+路径，信息集一致。
+"""
 
 from __future__ import annotations
 
@@ -27,10 +32,9 @@ class WbcController(Controller):
     求解失败时回退到重力/偏置补偿，绝不把力矩归零导致软腿。
     """
 
-    def __init__(self, robot, plant, posture_q, control_every=1):
+    def __init__(self, robot, posture_q, control_every=1):
         self.robot = robot
-        self.plant = plant
-        self.wbc = WholeBodyWBC(robot, plant.data)
+        self.wbc = WholeBodyWBC(robot)
         self.posture = np.asarray(posture_q, float).copy()
         self.control_every = max(1, int(control_every))
         self._tick = 0
@@ -42,9 +46,16 @@ class WbcController(Controller):
         self._tick = 0
         self._held = None
         self.status = "initialized"
+        # 以当前状态为标称高度：真机的世界系原点在脚 site，不是仿真地面
+        self.wbc.base_z0 = float(state.base_pos[2])
+        self.wbc.com_z0 = float(state.com[2])
+        self.wbc.update_state(state.qpos, state.qvel, state.foot_contact,
+                              state.foot_anchor)
 
     def step(self, t, hands, posture, state):
         if self._tick % self.control_every == 0:
+            self.wbc.update_state(state.qpos, state.qvel, state.foot_contact,
+                                  state.foot_anchor)
             ref = {
                 key: dict(pos=h.pos, vel=h.vel, acc=h.acc, quat=h.quat,
                           omega=h.omega, alpha=h.alpha)
@@ -60,7 +71,7 @@ class WbcController(Controller):
             if tau is None:
                 self.status = "failed"
                 dof = self.robot.body_dof_adr
-                tau = self.plant.data.qfrc_bias[dof].copy()
+                tau = self.wbc.d.qfrc_bias[dof].copy()
             else:
                 self.status = "solved"
             self._held = tau

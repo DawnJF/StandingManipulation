@@ -94,8 +94,13 @@ class RobotModel:
             "right_ankle": self._id(mujoco.mjtObj.mjOBJ_BODY, "right_ankle_roll_link"),
         }
         self.head_geom = self._head_geom()
+        # IMU 安装点：G1 低层报文的 imu_state 对应骨盆 IMU；模型里没有时
+        # 估计器退化为“IMU=骨盆”。
+        self.imu_site = int(mujoco.mj_name2id(
+            self.model, mujoco.mjtObj.mjOBJ_SITE, "imu_in_pelvis"))
 
         self.body_joint_ids = [self._id(mujoco.mjtObj.mjOBJ_JOINT, n) for n in BODY_JOINTS]
+        self.body_joint_names = list(BODY_JOINTS)
         self.body_qpos_adr = np.array([m.jnt_qposadr[j] for j in self.body_joint_ids])
         self.body_dof_adr = np.array([m.jnt_dofadr[j] for j in self.body_joint_ids])
         self.body_act_ids = np.array([
@@ -188,6 +193,10 @@ class RobotModel:
         self.base_pos = d.qpos[:2].copy()
         self.base_quat = d.qpos[3:7].copy()
         self.com_target = d.subtree_com[0][:2].copy()
+        # 标称站姿常量：估计器的世界系基准、姿态先验初值都用它。这是模型
+        # 常量（真机流程也要求在标称站姿启动），不是运行时传感器真值。
+        self.home_qpos = d.qpos.copy()
+        self.home_base = self.home_qpos[:7].copy()
 
     def body_of_site(self, site_key):
         # site 所在的刚体：手 site 在 wrist_yaw_link 上，脚 site 在 ankle_roll_link 上

@@ -2,25 +2,25 @@
 
 from pathlib import Path
 
-PKG_ROOT = Path(__file__).resolve().parents[2]   # src/g1_wbc/config.py -> 工程根
+PKG_ROOT = Path(__file__).resolve().parents[2]  # src/g1_wbc/config.py -> 工程根
 ASSET_DIR = PKG_ROOT / "assets"
 # 默认模型：G1 29-DOF + BrainCo Revo2 灵巧手（URDF 资源见 assets/g1_29dof_brainco）
 SCENE_XML = ASSET_DIR / "g1_29dof_brainco" / "g1_29dof_with_brainco_revo2.xml"
 
-SIM_TIMESTEP = 0.002          # 物理步长 500 Hz
+SIM_TIMESTEP = 0.002  # 物理步长 500 Hz
 VIDEO_FPS = 50
-PRE_HOLD = 1.0                # 视频开头保持站立
-POST_HOLD = 1.2               # 视频结尾保持
+PRE_HOLD = 1.0  # 视频开头保持站立
+POST_HOLD = 1.2  # 视频结尾保持
 
 # ---------------------------------------------------------------------------
 # 因果流式控制（commands.py / reference.py / runner.py）
 # ---------------------------------------------------------------------------
 PICO_JSON = PKG_ROOT / "data" / "json" / "pico_stand.json"
-CAUSAL_REF_OMEGA = 40.0       # 手部二阶临界阻尼带宽 [rad/s]
-CAUSAL_REF_MAX_ACC = 30.0     # 滤波器内部加速度数值上限 [m/s²]（不裁剪指令本身）
-CAUSAL_ROT_TAU = 0.035        # 腕部姿态 SLERP 时间常数 [s]
-CAUSAL_APPROACH_S = 2.0       # 起步从当前手位到首帧指令的时间 [s]
-CAUSAL_HOLD_S = 0.6           # 起步到位后保持 [s]
+CAUSAL_REF_OMEGA = 40.0  # 手部二阶临界阻尼带宽 [rad/s]
+CAUSAL_REF_MAX_ACC = 30.0  # 滤波器内部加速度数值上限 [m/s²]（不裁剪指令本身）
+CAUSAL_ROT_TAU = 0.035  # 腕部姿态 SLERP 时间常数 [s]
+CAUSAL_APPROACH_S = 2.0  # 起步从当前手位到首帧指令的时间 [s]
+CAUSAL_HOLD_S = 0.6  # 起步到位后保持 [s]
 
 # ---- QP 任务权重 ----
 W_HAND_POS = 600.0
@@ -43,30 +43,30 @@ TAU_TORSO = 0.08
 TAU_POSTURE = 0.50
 
 # ---- 误差截断 ----
-CLIP_HAND_POS = 0.10          # m
-CLIP_HAND_ROT = 0.60          # rad
-CLIP_COM = 0.05               # m
+CLIP_HAND_POS = 0.10  # m
+CLIP_HAND_ROT = 0.60  # rad
+CLIP_COM = 0.05  # m
 
 # ---- 关节/基座增量限幅 ----
-MAX_JOINT_VEL = 1.0           # rad/s（腿/腰）
-MAX_ARM_VEL = 2.0             # rad/s（肩/肘/腕，快速挥手时需要）
-MAX_BASE_VEL = 0.20           # m/s
-MAX_BASE_ANGVEL = 0.6         # rad/s
-JOINT_LIMIT_MARGIN = 0.03     # rad
+MAX_JOINT_VEL = 1.0  # rad/s（腿/腰）
+MAX_ARM_VEL = 2.0  # rad/s（肩/肘/腕，快速挥手时需要）
+MAX_BASE_VEL = 0.20  # m/s
+MAX_BASE_ANGVEL = 0.6  # rad/s
+JOINT_LIMIT_MARGIN = 0.03  # rad
 # 腕 pitch/yaw 在接近 ±1.61 rad 机械限位时，相邻腕连杆网格会互相压入约 0.5 mm
 # （模型自带的网格重叠，不是动作导致的躯干穿模）。把 QP 的腕部限位余量加大，
 # 避免解出落在重叠区的姿态。
-WRIST_LIMIT_MARGIN = 0.09     # rad
+WRIST_LIMIT_MARGIN = 0.09  # rad
 
 # ---- 支撑多边形 ----
-SUPPORT_SHRINK = 0.015        # m
-SUPPORT_VEL_LOOKAHEAD = 0.2   # s，支撑约束中 CoM 速度的前瞻时间
+SUPPORT_SHRINK = 0.015  # m
+SUPPORT_VEL_LOOKAHEAD = 0.2  # s，支撑约束中 CoM 速度的前瞻时间
 SUPPORT_SLACK_N = 8
 SUPPORT_SLACK_WEIGHT = 1.0e5
 
 # ---- 回放：位置伺服参考增益与力矩前馈限幅 ----
 REPLAY_K = 1.0
-REPLAY_FF_LIMIT = 0.15        # rad
+REPLAY_FF_LIMIT = 0.15  # rad
 
 # CoM 目标相对支撑面中心的 x 偏置（负值向后，留出前向平衡裕度）
 COM_BIAS_X = 0.0
@@ -89,20 +89,20 @@ WBC_GOV_MARGIN = 0.03
 # 阈值取 0.03（静止时约 0.8 倍速），既能保留高速档的大部分速度，又能在
 # CoM/捕获点接近后沿时及时减速；旧值 0.05 会让静止状态也只有 0.48 倍速。
 KIN_GOV_MARGIN = 0.030
-KIN_GOV_TAU_DOWN = 0.02   # 降速时间常数 [s]（危险时快速收紧）
-KIN_GOV_TAU_UP = 0.10     # 恢复时间常数 [s]（缓慢放开）
+KIN_GOV_TAU_DOWN = 0.02  # 降速时间常数 [s]（危险时快速收紧）
+KIN_GOV_TAU_UP = 0.10  # 恢复时间常数 [s]（缓慢放开）
 
 # ---- 平衡前馈控制器（balance）----
 # 原理：固定双脚时，手臂加速产生的反作用会移动 ZMP/CoP。让 CoM 目标沿
 # 手臂反作用方向提前偏移（预期性姿势调整 APA），再用真实 CoM 速度阻尼
 # 抑制倒立摆的慢发散；左右手加速度差驱动躯干反向转动，吸收角动量。
-BAL_APA_GAIN = 0.6            # 1.0 ≈ 按双臂质量/总质量与 CoM 高度推导的理论值
-BAL_APA_LEAD = 0.15           # s，目标加速度预览时间
-BAL_VEL_DAMP = 0.25           # s，真实 CoM 速度反馈到 CoM 参考的阻尼
-BAL_TORSO_DIFF_GAIN = 0.02    # rad/(m/s²)，左右手加速度差 → 躯干反向转动
-BAL_ACC_TAU = 0.05            # s，手臂加速度一阶低通
-BAL_VEL_DAMP_TAU = 0.06       # s，真实 CoM 速度一阶低通
-BAL_COM_MARGIN = 0.008        # m，APA 目标距支撑边界的保留量
+BAL_APA_GAIN = 0.6  # 1.0 ≈ 按双臂质量/总质量与 CoM 高度推导的理论值
+BAL_APA_LEAD = 0.15  # s，目标加速度预览时间
+BAL_VEL_DAMP = 0.25  # s，真实 CoM 速度反馈到 CoM 参考的阻尼
+BAL_TORSO_DIFF_GAIN = 0.02  # rad/(m/s²)，左右手加速度差 → 躯干反向转动
+BAL_ACC_TAU = 0.05  # s，手臂加速度一阶低通
+BAL_VEL_DAMP_TAU = 0.06  # s，真实 CoM 速度一阶低通
+BAL_COM_MARGIN = 0.008  # m，APA 目标距支撑边界的保留量
 WBC_W_BASE_Z = 5.0e2
 # 骨盆水平位置：固定双脚时骨盆只能在脚上方有限范围内移动。没有这个任务，
 # 手部任务会通过屈膝/踝把骨盆整体向前“平移”出去，直到 CoM 越界。
@@ -118,7 +118,7 @@ WBC_W_HEAD_POS = 1.5e4
 WBC_KP_HEAD_POS = 400.0
 WBC_KD_HEAD_POS = 40.0
 WBC_A_HEAD_MAX = 25.0
-WBC_HEAD_Y_SCALE = 0.5          # 侧向权重相对前后向的比例
+WBC_HEAD_Y_SCALE = 0.5  # 侧向权重相对前后向的比例
 # 无离线规划时（mocap/在线），任务本身躯干前倾超过该角度就淡出头部任务
 WBC_HEAD_LEAN_GATE_DEG = 15.0
 # 有规划时：直立任务把头部参考保持在初始位置（抑制前后晃），
@@ -215,9 +215,9 @@ GOV_ENABLE = True
 # 可达性：目标相对“当前掌心”的最大超前距离。不用肩点固定球：
 # 躯干前倾会让肩点前移，固定球会把 shelf/pickup 这类合法前伸误判为不可达。
 # 掌心超前量直接反映 WBC 手部任务的真实拉扯强度，且自动适配当前姿态。
-GOV_MAX_HAND_LEAD = 0.18       # 目标超前掌心超过该值即裁剪 [m]
-GOV_LEAD_HOLD = 0.12           # 超前过多并持续 -> 冻结（不可达）[m]
-GOV_LEAD_RESUME = 0.06         # 回到该值以下才允许恢复 [m]
+GOV_MAX_HAND_LEAD = 0.18  # 目标超前掌心超过该值即裁剪 [m]
+GOV_LEAD_HOLD = 0.12  # 超前过多并持续 -> 冻结（不可达）[m]
+GOV_LEAD_RESUME = 0.06  # 回到该值以下才允许恢复 [m]
 # 目标位置速度/加速度硬上限。内置 16 场景峰值 ≤2.2 m/s、≤26 m/s²，
 # 上限保持透明；PICO 源峰值 3.2 m/s、263 m/s²，削掉机械臂执行不了的尖峰。
 GOV_MAX_HAND_SPEED = 2.5
@@ -237,24 +237,30 @@ GOV_MARGIN_RESUME = 0.022
 GOV_UTIL_HOLD = 0.90
 
 # ---------------------------------------------------------------------------
+# QP 求解容差：1e-8 对 500 Hz 过严；1e-6 在闭环中跟踪/裕度无可见差异
+# 真机的频率/安全限幅在 `g1_wbc.deploy.config`，核心链路不依赖
+# ---------------------------------------------------------------------------
+WBC_QP_TOL = 1e-6
+
+# ---------------------------------------------------------------------------
 # 摔倒判定（物理判据，替代“基座高度阈值”）
 # 深蹲/蹲塌会让 base_z 掉到 0.29 m 但仍双脚贴地、CoM 在支撑面内，
 # 这不是摔倒；只有失去支撑（双脚离地）、躯干倾倒、CoM 越界或骨盆贴地
 # 并持续一定时间才判定为摔倒。
 # ---------------------------------------------------------------------------
-FALL_TILT_DEG = 60.0          # 基座相对竖直的倾角阈值
-FALL_TILT_S = 0.10            # 持续时长
-FALL_AIR_S = 0.15             # 双脚同时离地持续时长
-FALL_COM_MARGIN_M = -0.02     # CoM 越出支撑多边形的深度
-FALL_COM_S = 0.20             # 持续时长
-FALL_BASE_Z_M = 0.20          # 骨盆贴地高度
-FALL_BASE_Z_S = 0.10          # 持续时长
+FALL_TILT_DEG = 60.0  # 基座相对竖直的倾角阈值
+FALL_TILT_S = 0.10  # 持续时长
+FALL_AIR_S = 0.15  # 双脚同时离地持续时长
+FALL_COM_MARGIN_M = -0.02  # CoM 越出支撑多边形的深度
+FALL_COM_S = 0.20  # 持续时长
+FALL_BASE_Z_M = 0.20  # 骨盆贴地高度
+FALL_BASE_Z_S = 0.10  # 持续时长
 GOV_UTIL_RESUME = 0.72
-GOV_SAFETY_TAU = 0.03          # 安全指标一阶低通 [s]
-GOV_HOLD_DWELL = 0.05          # 危险持续多久才冻结 [s]
-GOV_RESUME_DWELL = 0.30        # 安全持续多久才开始恢复 [s]
-GOV_RECOVER_S = 0.80           # 恢复到全速的 smoothstep 时间 [s]
-GOV_WARMUP_S = 0.50            # 起步阶段不触发冻结 [s]
+GOV_SAFETY_TAU = 0.03  # 安全指标一阶低通 [s]
+GOV_HOLD_DWELL = 0.05  # 危险持续多久才冻结 [s]
+GOV_RESUME_DWELL = 0.30  # 安全持续多久才开始恢复 [s]
+GOV_RECOVER_S = 0.80  # 恢复到全速的 smoothstep 时间 [s]
+GOV_WARMUP_S = 0.50  # 起步阶段不触发冻结 [s]
 # 冻结期间手部任务权重降到该比例：目标位置不变（停在最近合理位置），
 # 但不再为了跟手牺牲平衡；恢复阶段按速度斜坡回到 1.0。
 GOV_HOLD_HAND_SCALE = 0.15
@@ -268,4 +274,4 @@ GOV_HOLD_RETRACT_ACC = 2.0
 # kinematic：运动学 QP 开环规划（旧基线）；
 # dynamic：用同一 WBC + 治理器闭环仿真，得到力矩可行的参考轨迹。
 PLAN_KIND = "kinematic"
-PLAN_CONTROL_EVERY = 2         # 动力学规划时 WBC 求解间隔（物理仍 500 Hz）
+PLAN_CONTROL_EVERY = 2  # 动力学规划时 WBC 求解间隔（物理仍 500 Hz）

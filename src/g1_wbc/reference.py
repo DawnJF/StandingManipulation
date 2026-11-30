@@ -5,7 +5,7 @@
 - 姿态由四元数 SLERP 递推，角速度/角加速度由相邻两拍差分；
 - 平衡前馈用**当前**手部参考加速度（不再预览 t+0.15 s）。
 
-真机部署时这一层与仿真完全一致：输入是 `CommandFrame` + 机器人状态，
+真机部署时这一层与仿真完全一致：输入是 `CommandFrame` + 估计的机器人状态，
 输出是 WBC 需要的 6-DOF 参考。
 """
 
@@ -39,7 +39,12 @@ class HandState:
 
 @dataclass
 class RobotState:
-    """姿态/平衡参考需要的机器人状态（plant 提供）。"""
+    """姿态/平衡参考需要的机器人状态（plant 提供）。
+
+    仿真与真机都只能给 `observation.FixedFootEstimator` 的输出：IMU + 关节
+    + 模型估计出的浮基状态。`foot_anchor` 是启动时的脚 site 位姿（估计值），
+    WBC 的足端任务用它，不再读仿真标称值。
+    """
 
     t: float
     qpos: np.ndarray
@@ -49,6 +54,12 @@ class RobotState:
     com: np.ndarray
     head_pos: np.ndarray
     torso_quat: np.ndarray
+    head_quat: np.ndarray | None = None
+    foot_contact: np.ndarray | None = None
+    foot_anchor: dict | None = None
+    tau_est: np.ndarray | None = None
+    stamp: float | None = None
+    source: str = "sim"
 
 
 @dataclass

@@ -1,11 +1,15 @@
-"""被控对象接口：仿真与真机共用同一份控制器。
+"""被控对象接口：控制器只依赖 `Plant`，不依赖 MuJoCo 或真机 SDK。
 
-`Plant` 只暴露控制器需要的最小面：
-- 状态：qpos/qvel、骨盆位姿、CoM、头部点、躯干姿态；
-- 执行：下发 29 维关节力矩，然后推进一个物理步。
+`Plant` 只暴露控制器需要的面：
+- 状态：全部来自 `observation.FixedFootEstimator`（IMU + 关节 + 模型）；
+- 执行：29 维关节力矩（action），然后推进一个控制周期。
 
-真机实现只需替换 `MujocoPlant`：`apply()` 把力矩发给关节驱动器，
-`step()` 等待下一个控制周期，`state()` 从机器人反馈读取同样的量。
+`MujocoPlant` 先把仿真状态压成真机同样可得的 `SensorSample`（关节编码器 +
+IMU），再走同一个估计器，所以控制器在仿真里也看不到骨盆真值/CoM/足底力。
+仿真真值只出现在 `telemetry()["truth"]` 里，仅供评估，不进控制。
+
+真机实现放在 `g1_wbc.deploy`，通过同一个 `Plant` 接口替换，核心链路不导入
+任何 DDS/真机代码。
 """
 
 from __future__ import annotations
@@ -17,11 +21,15 @@ import numpy as np
 
 from . import config
 from .model import RobotModel
+from .observation import FixedFootEstimator, SensorSample
 from .reference import RobotState
+from .utils import mat_to_quat
 
 
 class Plant(ABC):
     robot: RobotModel
+    model = None
+    data = None
 
     @property
     @abstractmethod
@@ -34,33 +42,48 @@ class Plant(ABC):
 
     @abstractmethod
     def state(self) -> RobotState:
-        ...
+        """控制器可见状态（只能含真机可测/可算的量）。"""
 
     @abstractmethod
     def apply(self, tau):
-        ...
+        """下发动作（29 维关节力矩）。"""
 
     @abstractmethod
     def step(self):
-        ...
+        """推进一个控制周期；仿真步数由实现决定。"""
 
     @abstractmethod
     def hand_poses(self):
-        ...
+        """当前手部 site 位姿（仿真=估计值，与真机一致）。"""
+
+    def foot_poses(self):
+        return {}
+
+    @abstractmethod
+    def support_polygon(self):
+        """支撑多边形：必须由估计状态正运动学给出，不能读仿真真值。"""
+
+    def telemetry(self):
+        """诊断量；`telemetry()["truth"]` 只允许评估使用，禁止进控制。"""
+        return {}
 
     def sync(self, viewer):
         if viewer is not None:
             viewer.sync()
 
+    def close(self):
+        ...
+
 
 class MujocoPlant(Plant):
     """MuJoCo 浮动基座 G1：力矩 -> 位置执行器反解 -> mj_step。"""
 
-    def __init__(self, robot: RobotModel):
+    def __init__(self, robot: RobotModel, n_substeps=1):
         self.robot = robot
         self.model = robot.model
         self.data = robot.data
-        self._dt = float(self.model.opt.timestep)
+        self.n_substeps = max(1, int(n_substeps))
+        self._dt = float(self.model.opt.timestep) * self.n_substeps
         self.act = np.asarray(robot.body_act_ids, int)
         self.qpos_adr = np.asarray(robot.body_qpos_adr, int)
         self.dof_adr = np.asarray(robot.body_dof_adr, int)
@@ -68,6 +91,10 @@ class MujocoPlant(Plant):
         self.kv = -self.model.actuator_biasprm[self.act, 2].copy()
         self.q0 = self.data.qpos.copy()
         self._finger = robot.finger_ctrl
+        self.estimator = FixedFootEstimator(robot, self._dt,
+                                            home_base=robot.home_base)
+        self._tau = np.zeros(robot.n_joints)
+        self._state = None
 
     @property
     def dt(self) -> float:
@@ -79,24 +106,104 @@ class MujocoPlant(Plant):
         d.qvel[:] = 0.0
         d.ctrl[:] = 0.0
         mujoco.mj_forward(self.model, d)
+        self._tau[:] = 0.0
+        self._state = self.estimator.reset(self._sensor_sample())
 
-    def state(self) -> RobotState:
+    # ------------------------------------------------------------------ #
+    def _sensor_sample(self):
+        """把仿真压成真机可得的同一份传感器数据（关节 + IMU）。"""
         d, r = self.data, self.robot
-        return RobotState(
-            t=float(d.time),
-            qpos=d.qpos.copy(),
-            qvel=d.qvel.copy(),
-            base_pos=d.qpos[:3].copy(),
-            base_quat=d.qpos[3:7].copy(),
-            com=d.subtree_com[0].copy(),
-            head_pos=r.head_pos(),
-            torso_quat=d.xquat[r.body_ids["torso"]].copy(),
+        if r.imu_site >= 0:
+            sid = int(r.imu_site)
+            R = d.site_xmat[sid].reshape(3, 3)
+            quat = mat_to_quat(R)
+            jr = np.zeros((3, self.model.nv))
+            mujoco.mj_jacSite(self.model, d, None, jr, sid)
+            gyro = R.T @ (jr @ d.qvel)
+        else:
+            quat = d.qpos[3:7].copy()
+            gyro = d.qvel[3:6].copy()
+        return SensorSample(
+            stamp=float(d.time),
+            q=d.qpos[self.qpos_adr].copy(),
+            dq=d.qvel[self.dof_adr].copy(),
+            quat=quat,
+            gyro=gyro,
+            tau=None,
         )
 
+    def _contact_flags(self):
+        """仿真真值接触（只用于评估）。"""
+        out = []
+        for side in ("left", "right"):
+            geoms = set(self.robot.foot_geoms.get(side, ()))
+            hit = 0
+            for i in range(self.data.ncon):
+                con = self.data.contact[i]
+                g1, g2 = int(con.geom1), int(con.geom2)
+                if ((g1 in geoms and self.model.geom_bodyid[g2] == 0)
+                        or (g2 in geoms and self.model.geom_bodyid[g1] == 0)):
+                    hit += 1
+            out.append(1.0 if hit > 0 else 0.0)
+        return np.asarray(out, float)
+
+    def state(self) -> RobotState:
+        self._state = self.estimator.update(self._sensor_sample(), self._dt)
+        return self._state
+
     def hand_poses(self):
-        return {key: (self.data.site_xpos[self.robot.site_ids[key]].copy(),
-                      self.robot.site_quat(key))
-                for key in ("left_hand", "right_hand")}
+        return self.estimator.hand_poses()
+
+    def foot_poses(self):
+        return self.estimator.foot_poses()
+
+    def support_polygon(self):
+        return self.estimator.support_polygon()
+
+    def telemetry(self):
+        d, r = self.data, self.robot
+        foot_tilt = np.array([
+            float(np.degrees(np.arccos(np.clip(
+                d.site_xmat[r.site_ids[f"{s}_foot"]].reshape(3, 3)[2, 2],
+                -1.0, 1.0))))
+            for s in ("left", "right")])
+        hands = {key: (d.site_xpos[r.site_ids[key]].copy(),
+                       mat_to_quat(d.site_xmat[r.site_ids[key]].reshape(3, 3)))
+                 for key in ("left_hand", "right_hand")}
+        feet = {key: (d.site_xpos[r.site_ids[f"{key}_foot"]].copy(),
+                      mat_to_quat(d.site_xmat[r.site_ids[f"{key}_foot"]]
+                                  .reshape(3, 3)))
+                for key in ("left", "right")}
+        truth = {
+            "qpos": d.qpos.copy(),
+            "qvel": d.qvel.copy(),
+            "base_pos": d.qpos[:3].copy(),
+            "base_quat": d.qpos[3:7].copy(),
+            "com": d.subtree_com[0].copy(),
+            "head_pos": r.head_pos(),
+            "head_quat": r.head_quat(),
+            "hand_pos": np.concatenate([hands[k][0] for k in
+                                        ("left_hand", "right_hand")]),
+            "hand_quat": np.concatenate([hands[k][1] for k in
+                                         ("left_hand", "right_hand")]),
+            "foot_pos": np.concatenate([feet[k][0] for k in ("left", "right")]),
+            "foot_contact": self._contact_flags(),
+            "foot_tilt": foot_tilt,
+            "margin": r.support_margin(d.subtree_com[0][:2],
+                                       r.support_polygon()),
+            "ncon": int(d.ncon),
+        }
+        est_contact = (self._state.foot_contact if self._state is not None
+                       and self._state.foot_contact is not None
+                       else np.ones(2))
+        return {
+            "ncon": int(d.ncon),
+            "foot_contact": est_contact,
+            "foot_tilt": foot_tilt,
+            "ctrl": self.data.ctrl[self.act].copy(),
+            "source": "sim",
+            "truth": truth,
+        }
 
     def apply(self, tau):
         d = self.data
@@ -106,11 +213,13 @@ class MujocoPlant(Plant):
             d.ctrl[self.act] = q
             d.ctrl[self.robot.finger_act_ids] = self._finger
             return
-        tau = np.asarray(tau, float) - config.WBC_TAU_DAMP * qd
+        self._tau = np.asarray(tau, float).copy()
+        tau = self._tau - config.WBC_TAU_DAMP * qd
         ctrl = q + (tau + self.kv * qd) / np.maximum(self.kp, 1e-6)
         ctrl = np.clip(ctrl, self.robot.body_joint_lo, self.robot.body_joint_hi)
         d.ctrl[self.act] = ctrl
         d.ctrl[self.robot.finger_act_ids] = self._finger
 
     def step(self):
-        mujoco.mj_step(self.model, self.data)
+        for _ in range(self.n_substeps):
+            mujoco.mj_step(self.model, self.data)

@@ -37,23 +37,40 @@ from .utils import mat_to_quat, quat_error
 
 
 def _clip(vec, limit):
-    vec = np.asarray(vec, dtype=float)
-    norm = float(np.linalg.norm(vec))
-    return vec * (limit / norm) if norm > limit else vec
+    v = np.asarray(vec, dtype=float)
+    n2 = float(v @ v)
+    if n2 > limit * limit:
+        return v * (limit / np.sqrt(n2))
+    return v
 
 
 class WholeBodyWBC:
-    """接触力 + 全身逆动力学的浮动基座 WBC。"""
+    """接触力 + 全身逆动力学的浮动基座 WBC。
 
-    def __init__(self, robot, data=None):
+    控制器不再直接读仿真 `MjData`：每拍通过 `update_state(qpos, qvel)`
+    注入当前状态（仿真=真值，真机=估计值），内部用自己的 `MjData` 做
+    运动学/动力学。这样同一份 WBC 可以在仿真和真机上完全一致地运行。
+    """
+
+    def __init__(self, robot):
         self.r = robot
         self.m = robot.model
-        self.d = robot.data if data is None else data
+        # 控制器私有数据：只用于由 qpos/qvel 计算 M、h、雅可比，不参与仿真步进
+        self.d = mujoco.MjData(self.m)
+        # 只用标称站姿常量初始化，第一拍就会被 update_state(估计状态) 覆盖
+        self.d.qpos[:] = robot.home_qpos
+        self.d.qvel[:] = 0.0
+        mujoco.mj_forward(self.m, self.d)
         self.cols = np.asarray(robot.ik_dof_cols, dtype=int)
         self.n = len(self.cols)
         self.nj = robot.n_joints
         self.nv = self.m.nv
         self.dt = config.SIM_TIMESTEP
+        self._foot_contact = np.ones(2)
+        # 足端任务基准：启动时的脚 site 位姿。调用方每拍从估计状态注入，
+        # 不能读 `robot.foot_anchor`（那是仿真标称值）。
+        self.foot_anchor = {key: (pos.copy(), quat.copy())
+                            for key, (pos, quat) in robot.foot_anchor.items()}
 
         self.total_mass = float(self.m.body_subtreemass[0])
         self.gravity = abs(float(self.m.opt.gravity[2]))
@@ -130,8 +147,8 @@ class WholeBodyWBC:
         self._A_base_z[0, 2] = 1.0
         self._alloc_qp()
 
-        self.com_z0 = float(robot.data.subtree_com[0][2])
-        self.base_z0 = float(robot.data.qpos[2])
+        self.com_z0 = float(self.d.subtree_com[0][2])
+        self.base_z0 = float(robot.home_base[2])
 
         self.solve_time = 0.0
         self.last_status = "uninitialized"
@@ -212,29 +229,134 @@ class WholeBodyWBC:
         ub[self.i_s:] = config.WBC_SLACK_MAX
         self._lb, self._ub = lb, ub
 
-        self._identity = spa.identity(nx, format="csc")
-        self._box = spa.vstack([-self._identity, self._identity],
-                               format="csc")
-        self._cones = [ZeroConeT(n + self.n_slack),
-                       NonnegativeConeT(self._G.shape[0] + 2 * nx)]
         self._settings = DefaultSettings()
         self._settings.verbose = False
+        self._settings.tol_gap_abs = config.WBC_QP_TOL
+        self._settings.tol_gap_rel = config.WBC_QP_TOL
+        self._settings.tol_feas = config.WBC_QP_TOL
+        self._alloc_assembled()
+
+    def _alloc_assembled(self):
+        """预分配 [A_eq; G; -I; I] 与 b 的稀疏结构，每步只刷新数值。
+
+        旧实现每步 `spa.vstack` 重新分配整块 A（约 0.5 ms/拍），是纯 Python
+        额外开销；约束稀疏结构固定，可以完全复用。
+        """
+        n, nf, ns, nx = self.n, self.nf, self.n_slack, self.nx
+        i_f, i_tau, i_s = self.i_f, self.i_tau, self.i_s
+        g_off = n + ns
+        blocks = []
+        blocks.append((np.repeat(np.arange(n), n), np.tile(np.arange(n), n)))
+        blocks.append((np.repeat(np.arange(n), nf),
+                       np.tile(np.arange(i_f, i_f + nf), n)))
+        blocks.append((np.arange(6, n), i_tau + np.arange(n - 6)))
+        blocks.append((np.arange(n, n + ns), np.arange(i_s, i_s + ns)))
+        # 接触等式行还包含 Jc（每步在 solve 里写入 _A_eq[n:, :n]）
+        blocks.append((np.repeat(np.arange(n, n + ns), n),
+                       np.tile(np.arange(n), ns)))
+        fric_r, fric_c = [], []
+        for j in range(self.n_contacts):
+            base = i_f + 3 * j
+            for k in range(4):
+                fric_r += [g_off + 4 * j + k] * 3
+                fric_c += [base, base + 1, base + 2]
+        blocks.append((np.array(fric_r), np.array(fric_c)))
+        fz_cols = np.arange(i_f + 2, i_f + nf, 3)
+        blocks.append((np.concatenate([
+            np.full(self.n_contacts, g_off + self._fz_rows[0]),
+            np.full(self.n_contacts, g_off + self._fz_rows[1])]),
+            np.concatenate([fz_cols] * 2)))
+        cop_r, cop_c = [], []
+        for r_hi, axis, geoms, cols in self._cop_rows:
+            for rr in (g_off + r_hi, g_off + r_hi + 1):
+                cop_r += [rr] * len(cols)
+                cop_c += list(cols)
+        self._cop_g_rows = np.asarray(cop_r, int) - g_off
+        self._cop_g_cols = np.asarray(cop_c, int)
+        blocks.append((np.array(cop_r), np.array(cop_c)))
+        box_off = g_off + self._G.shape[0]
+        box_r = np.arange(box_off, box_off + 2 * nx)
+        box_c = np.concatenate([np.arange(nx), np.arange(nx)])
+        blocks.append((box_r, box_c))
+
+        rows = np.concatenate([b[0] for b in blocks])
+        cols = np.concatenate([b[1] for b in blocks])
+        n_rows = box_off + 2 * nx
+        A = spa.csc_matrix((np.zeros(len(rows)), (rows, cols)),
+                           shape=(n_rows, nx))
+        col_of = np.repeat(np.arange(nx), np.diff(A.indptr))
+        pos = {(int(r), int(c)): i
+               for i, (r, c) in enumerate(zip(A.indices, col_of))}
+        self._A = A
+        self._A_idx = [np.array([pos[(int(r), int(c))]
+                                 for r, c in zip(rr, cc)], dtype=int)
+                       for rr, cc in blocks]
+        self._b = np.zeros(n_rows)
+        self._box_off = box_off
+        self._cones = [ZeroConeT(n + ns),
+                       NonnegativeConeT(self._G.shape[0] + 2 * nx)]
+        self._one_tau = np.full(n - 6, -1.0)
+        self._one_slack = np.ones(ns)
+        self._box_vals = np.concatenate([-np.ones(nx), np.ones(nx)])
+        fr = np.arange(4 * self.n_contacts)
+        self._fric_g_rows = np.repeat(fr, 3)
+        self._fric_g_cols = np.repeat(i_f + 3 * (fr // 4), 3) \
+            + np.tile(np.arange(3), len(fr))
+
+    def set_foot_anchor(self, anchor):
+        if anchor:
+            self.foot_anchor = {key: (np.asarray(val[0], float).copy(),
+                                      np.asarray(val[1], float).copy())
+                                for key, val in anchor.items()}
+
+    def update_state(self, qpos, qvel, foot_contact=None, foot_anchor=None):
+        """注入当前机器人状态（仿真与真机都只能是估计值）。
+
+        必须用完整的 `mj_forward`：只调 `mj_crb` 不会填充 `qM`（实测质量
+        矩阵为零），会把动力学约束变成退化问题。
+        """
+        self.d.qpos[:] = qpos
+        self.d.qvel[:] = qvel
+        mujoco.mj_forward(self.m, self.d)
+        if foot_contact is not None:
+            self._foot_contact = np.asarray(foot_contact, float)
+        if foot_anchor:
+            self.set_foot_anchor(foot_anchor)
 
     def _solve_qp(self):
-        """直接调用 Clarabel（与 qpsolvers 的 clarabel 后端同一求解器）。"""
-        n = self.n
+        """直接调用 Clarabel（预分配 A/b，只刷新数值）。"""
+        n, ns = self.n, self.n_slack
         self._P.data[:n * n] = self._P_task.ravel(order="F")
         self._P.data[n * n:] = self._P_diag
-        A = spa.vstack([spa.csc_matrix(self._A_eq),
-                        spa.csc_matrix(self._G),
-                        self._box], format="csc")
-        b = np.concatenate([self._b_eq, self._h_ineq,
-                            -self._lb, self._ub])
-        res = DefaultSolver(self._P, self._qv, A, b, self._cones,
-                            self._settings).solve()
+        for idx, vals in zip(self._A_idx, self._assemble_blocks()):
+            self._A.data[idx] = vals
+        self._b[:n + ns] = self._b_eq
+        self._b[n + ns:self._box_off] = self._h_ineq
+        self._b[self._box_off:self._box_off + self.nx] = -self._lb
+        self._b[self._box_off + self.nx:] = self._ub
+        res = DefaultSolver(self._P, self._qv, self._A, self._b,
+                            self._cones, self._settings).solve()
         if res.status != SolverStatus.Solved:
             return None
         return np.asarray(res.x, dtype=float)
+
+    def _assemble_blocks(self):
+        """按 `_A_idx` 的顺序返回各块数值（全矢量，无 Python 循环）。"""
+        n, nf, ns = self.n, self.nf, self.n_slack
+        G = self._G
+        r_max, r_min = self._fz_rows
+        fz_cols = np.arange(self.i_f + 2, self.i_f + nf, 3)
+        return [
+            self._A_eq[:n, :n].ravel(),
+            self._A_eq[:n, self.i_f:self.i_f + nf].ravel(),
+            self._one_tau,
+            self._one_slack,
+            self._A_eq[n:, :n].ravel(),
+            G[self._fric_g_rows, self._fric_g_cols],
+            np.concatenate([G[r_max, fz_cols], G[r_min, fz_cols]]),
+            G[self._cop_g_rows, self._cop_g_cols],
+            self._box_vals,
+        ]
 
     # ------------------------------------------------------------------ #
     def _split_foot_geoms(self):
@@ -272,17 +394,11 @@ class WholeBodyWBC:
 
     # ------------------------------------------------------------------ #
     def _contact_state(self):
-        """返回每个接触球是否着地，以及每只脚的接触点数。"""
-        active = set()
-        for c in self.d.contact:
-            for g in (int(c.geom1), int(c.geom2)):
-                if g in self.contact_foot:
-                    active.add(g)
-        per_foot = {k: 0 for k in self.foot_keys}
-        for gid in active:
-            per_foot[self.contact_foot[gid]] += 1
-        return dict(active=active, per_foot=per_foot,
-                    any=bool(active))
+        """由注入的接触状态给出每只脚的接触点数（仿真真值/真机估计）。"""
+        per_foot = {key: int(self._foot_contact[i] > 0.5)
+                    for i, key in enumerate(self.foot_keys)}
+        return dict(active=set(), per_foot=per_foot,
+                    any=bool(any(per_foot.values())))
 
     # ------------------------------------------------------------------ #
     def solve(self, hands, com_ref, base_z_ref, posture, torso_ref=None,
@@ -403,7 +519,7 @@ class WholeBodyWBC:
             # 脚 site 位置反馈，抑制扭矩控制下 8–9 mm 的缓慢滑移
             p_now = d.site_xpos[sid]
             v_now = Jp_f @ qvel_c
-            p_ref = self.r.foot_anchor[key][0]
+            p_ref = self.foot_anchor[key][0]
             a_p = (config.WBC_KP_FOOT_POS * (p_ref - p_now)
                    - config.WBC_KD_FOOT_POS * v_now)
             a_p = _clip(a_p, config.WBC_A_FOOT_POS_MAX)
@@ -411,7 +527,7 @@ class WholeBodyWBC:
 
             q_now = mat_to_quat(d.site_xmat[sid].reshape(3, 3))
             w_now = Jr_f @ qvel_c
-            ref_q = self.r.foot_anchor[key][1]
+            ref_q = self.foot_anchor[key][1]
             alpha_f = (config.WBC_KP_FOOT_ORIENT * quat_error(ref_q, q_now)
                        - config.WBC_KD_FOOT_ORIENT * w_now)
             alpha_f = _clip(alpha_f, config.WBC_A_FOOT_ORIENT_MAX)
@@ -421,7 +537,8 @@ class WholeBodyWBC:
         # 躯干直立
         Jr_t, Jdr_t = self._body_rot_jac("torso")
         torso_now = d.xquat[self.r.body_ids["torso"]]
-        ref_t = self.r.torso_quat if torso_ref is None else torso_ref
+        # 无参考时保持当前（估计）姿态，不回退到仿真标称值
+        ref_t = torso_now if torso_ref is None else torso_ref
         w_t = Jr_t @ qvel_c
         alpha_t = (config.WBC_KP_TORSO * quat_error(ref_t, torso_now)
                    - config.WBC_KD_TORSO * w_t)

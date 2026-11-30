@@ -27,8 +27,10 @@ import numpy as np
 
 from . import config
 from .commands import CommandFrame, CommandStream
+from .controllers import WbcController
 from .metrics_causal import compute
-from .pipeline import build_runner
+from .pipeline import build_runner, make_posture, make_reference
+from .runner import RealtimeRunner
 from .scene import Scene
 from .utils import mat_to_quat, quat_to_mat
 
@@ -166,7 +168,7 @@ class PicoReceiver:
 
 
 class PicoTeleop:
-    def __init__(self, robot, basis, scale=1.0, use_rotation=True):
+    def __init__(self, robot, basis, scale=1.0, use_rotation=True, hand_fn=None):
         self.robot = robot
         self.basis = basis
         self.scale = scale
@@ -174,10 +176,15 @@ class PicoTeleop:
         self.engaged = False
         self._prev_a = False
         self._anchor = None
+        self._hand_fn = hand_fn or self._sim_hand
+
+    def _sim_hand(self):
+        r, d = self.robot, self.robot.data
+        return {key: (d.site_xpos[r.site_ids[key]].copy(), r.site_quat(key))
+                for key in HANDS}
 
     def _robot_hand(self, key):
-        r, d = self.robot, self.robot.data
-        return d.site_xpos[r.site_ids[key]].copy(), r.site_quat(key)
+        return self._hand_fn()[key]
 
     def _robot_hand_center(self, key):
         pos, quat = self._robot_hand(key)
@@ -353,15 +360,21 @@ def run_follow(args, scene, receiver, basis):
     import mujoco.viewer
 
     r = scene.robot
+    from .plants import MujocoPlant
+    plant = MujocoPlant(r)
+    plant.reset()
+    state = plant.state()
+    # 手柄目标锚定到估计手位（与真机遥操作一致），不是仿真真值
     teleop = PicoTeleop(r, basis, scale=args.scale,
-                        use_rotation=not args.no_rotation)
-    stream = TeleopStream(teleop, receiver, base_z=float(r.data.qpos[2]))
+                        use_rotation=not args.no_rotation,
+                        hand_fn=plant.hand_poses)
+    stream = TeleopStream(teleop, receiver, base_z=float(state.base_pos[2]))
     runner = build_runner(
         r, stream, bandwidth=args.bandwidth,
         control_every=args.control_every,
         drive_markers=not args.no_markers,
         sync_dt=1.0 / max(args.viewer_hz, 1.0),
-        log_every=10)
+        log_every=10, plant=plant)
 
     with mujoco.viewer.launch_passive(r.model, r.data) as viewer:
         scene.set_camera(viewer.cam)
@@ -377,8 +390,46 @@ def run_follow(args, scene, receiver, basis):
           f"{'摔倒' if m.get('fell') else '站立'}", flush=True)
 
 
+def run_real(args, receiver, basis):
+    """真机：官方 DDS 低层接口 + 同一份因果链路。
+
+    真机实现全部在 `g1_wbc.deploy`，核心仿真路径不导入它。
+    """
+    from .deploy import G1Plant, UnitreeG1Interface
+    from .model import RobotModel
+
+    r = RobotModel(leg_gain_scale=3.0)
+    iface = UnitreeG1Interface(net_interface=args.net,
+                               domain_id=args.domain)
+    plant = G1Plant(r, iface, control_hz=args.hz)
+    plant.reset()
+    teleop = PicoTeleop(r, basis, scale=args.scale,
+                        use_rotation=not args.no_rotation,
+                        hand_fn=plant.hand_poses)
+    state = plant.state()
+    stream = TeleopStream(teleop, receiver, base_z=float(state.base_pos[2]))
+    posture = make_posture(r, state=state, polygon=plant.support_polygon())
+    controller = WbcController(r, state.qpos[r.body_qpos_adr].copy(),
+                               control_every=args.control_every)
+    runner = RealtimeRunner(stream, make_reference(args.bandwidth), posture,
+                            controller, plant, log_every=args.log_every)
+    if not plant.enable():
+        print(f"[G1] 安全层拒绝接管：{plant.safety.reason}", flush=True)
+        return
+    print(f"[G1] 已接管：{args.hz:.0f} Hz，按 Ctrl-C 退出（退出时零力矩）",
+          flush=True)
+    try:
+        runner.run(duration=3600.0, verbose=True, reset_plant=False)
+    finally:
+        plant.estop()
+        plant.close()
+        print("[G1] 已退出并下发零力矩", flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description="PICO 手柄实时遥操作 G1（因果）")
+    ap.add_argument("--plant", choices=("sim", "g1"), default="sim",
+                    help="sim=MuJoCo；g1=官方 DDS 真机")
     ap.add_argument("--scenario", default="demo")
     ap.add_argument("--scale", type=float, default=1.0)
     ap.add_argument("--yaw", type=float, default=0.0,
@@ -388,11 +439,33 @@ def main():
     ap.add_argument("--no-markers", action="store_true")
     ap.add_argument("--bandwidth", type=float,
                     default=config.CAUSAL_REF_OMEGA)
-    ap.add_argument("--control-every", type=int, default=2,
-                    help="WBC 每 N 个物理步解一次（默认 2 = 250 Hz）")
+    ap.add_argument("--control-every", type=int, default=None,
+                    help="WBC 每 N 拍解一次（sim 默认 2，g1 默认 1）")
+    ap.add_argument("--hz", type=float, default=250.0,
+                    help="真机控制频率（默认 250 Hz）")
+    ap.add_argument("--net", default="", help="真机网口，如 eth0")
+    ap.add_argument("--domain", type=int, default=0, help="DDS domain id")
+    ap.add_argument("--log-every", type=int, default=2)
     ap.add_argument("--viewer-hz", type=float, default=60.0)
     ap.add_argument("--port", type=int, default=2233)
     args = ap.parse_args()
+    args.control_every = (args.control_every
+                          or (2 if args.plant == "sim" else 1))
+
+    if args.plant == "g1":
+        if args.monitor:
+            print("真机模式不支持 --monitor（没有 MuJoCo 窗口）。",
+                  file=sys.stderr)
+            sys.exit(1)
+        receiver = PicoReceiver(port=args.port)
+        receiver.start()
+        try:
+            run_real(args, receiver, _basis(args.yaw))
+        except KeyboardInterrupt:
+            print("\n已中断。", flush=True)
+        finally:
+            receiver.close()
+        return
 
     if not _ensure_viewer_runtime():
         print("未找到 mjpython（应与 python 在同一目录）。", file=sys.stderr)

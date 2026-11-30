@@ -17,9 +17,11 @@
    强制验证分叉前日志逐位一致。
 2. **流式数据**：PICO 50 Hz 逐帧喂入；t+1 的指令到了再跟，控制器不等待、不插值
    未来帧。指令频率（50 Hz）与控制频率（500 Hz）解耦。
-3. **可上真机**：控制链只依赖机载可测状态（关节、IMU、足底力）；`Plant` 是抽象
-   接口，MuJoCo 只是其中一种实现。没有离线 plan 注入，没有全局样条，没有
-   `t+0.15 s` 预览。
+3. **可上真机 / 仿真不偷看真值**：控制器只接收关节编码器 + IMU（真机
+   `LowState` 的全部状态量）。浮基位姿/速度、CoM、头/手/脚位置都由
+   `observation.FixedFootEstimator` 从这些量 + 模型算出来；`MujocoPlant` 也必须
+   先把仿真压成同一份传感器数据再走这个估计器，仿真真值只写进日志用于评估。
+   没有离线 plan 注入，没有全局样条，没有 `t+0.15 s` 预览。
 4. **面向对象但不堆抽象**：`CommandStream` / `HandReference` / `PostureReference` /
    `Controller` / `Plant` 五个 ABC + 少量 dataclass；新增数据源或真机只需实现
    对应接口。
@@ -38,9 +40,12 @@ CommandFrame(t, 左右掌心位姿, base_z, torso_pitch)      ← 只暴露 <= t
 CausalHandReference：二阶临界阻尼 → pos/vel/acc/quat/omega/alpha
 HoldPosture：骨盆高度/躯干前倾因果低通；CoM = 初始支撑中心 + 当前手部 acc 的 APA
         ▼
-WbcController：500 Hz 接触力 + 全身逆动力学 QP（失败回退重力补偿）
+WbcController：500 Hz（真机 250 Hz）接触力 + 全身逆动力学 QP
+        │  状态：FixedFootEstimator(关节 q/dq + IMU 四元数/陀螺 + 模型)
+        │        仿真与真机同一份代码；真值只进 telemetry 供评估
         ▼
-MujocoPlant：τ → 位置伺服反解 → mj_step        （真机实现同一 Plant 接口）
+Plant：MujocoPlant（τ → 位置伺服 → mj_step）
+       G1Plant（τ → rt/lowcmd + SafetySupervisor）
 ```
 
 模块：
@@ -49,14 +54,18 @@ MujocoPlant：τ → 位置伺服反解 → mj_step        （真机实现同一
 | --- | --- |
 | [commands.py](src/g1_wbc/commands.py) | `CommandFrame`、`CommandStream`、`ArrayStream`、`StartupApproach` |
 | [pico_stream.py](src/g1_wbc/pico_stream.py) | PICO JSON → 50 Hz 因果指令流（第 0 帧标定） |
-| [reference.py](src/g1_wbc/reference.py) | `CausalHandReference`、`HoldPosture` |
+| [reference.py](src/g1_wbc/reference.py) | `CausalHandReference`、`HoldPosture`、`RobotState` |
 | [controllers.py](src/g1_wbc/controllers.py) | `Controller` ABC、`WbcController` |
-| [plants.py](src/g1_wbc/plants.py) | `Plant` ABC、`MujocoPlant`（真机替换点） |
+| [wbc_dyn.py](src/g1_wbc/wbc_dyn.py) | 全身逆动力学 QP（预分配约束、状态由外部注入） |
+| [plants.py](src/g1_wbc/plants.py) | `Plant` ABC、`MujocoPlant`（仿真也只喂传感器量） |
+| [observation.py](src/g1_wbc/observation.py) | `SensorSample`、固定双脚浮基估计（IMU + 腿运动学，仿真/真机共用） |
+| [deploy/hardware.py](src/g1_wbc/deploy/hardware.py) | 官方 `unitree_hg` 低层接口、力矩/温度/超时安全层 |
+| [deploy/plant.py](src/g1_wbc/deploy/plant.py) | `G1Plant`（真机），实现同一个 `Plant` 接口 |
 | [runner.py](src/g1_wbc/runner.py) | 因果主循环、日志、viewer 同步 |
-| [pipeline.py](src/g1_wbc/pipeline.py) | 组装 PICO 流 + 参考 + WBC + plant |
+| [pipeline.py](src/g1_wbc/pipeline.py) | 组装仿真/真机链路 |
 | [bench.py](src/g1_wbc/bench.py) | 无渲染评估 |
 | [live.py](src/g1_wbc/live.py) | MuJoCo viewer 实时回放 |
-| [pico_live.py](src/g1_wbc/pico_live.py) | PICO 手柄 TCP 遥操作（同一因果链路） |
+| [pico_live.py](src/g1_wbc/pico_live.py) | PICO 手柄 TCP 遥操作（`--plant sim\\|g1`） |
 | [metrics_causal.py](src/g1_wbc/metrics_causal.py) | 因果闭环指标 |
 | [rl_compare.py](src/g1_wbc/rl_compare.py) | RL bodylog 解析与同口径对比 |
 
@@ -70,7 +79,7 @@ MujocoPlant：τ → 位置伺服反解 → mj_step        （真机实现同一
 cd /Users/majianfei/Projects/StandingManipulation
 conda activate g1wbc
 
-# 完整因果基线（PICO 87.7 s + 2.6 s 起步，500 Hz WBC；约 0.5x 实时，随负载变化）
+# 完整因果基线（PICO 87.7 s + 2.6 s 起步，500 Hz WBC；约 0.3–0.5x 实时，随负载变化）
 PYTHONPATH=src python -m g1_wbc.bench
 
 # 20 秒冒烟
@@ -101,6 +110,54 @@ PYTHONPATH=src python -m unittest discover -s tests -v
 
 这三个测试通过才允许合入；它们直接对应“t 时刻不能知道未来动作”的硬约束。
 
+## 真机迁移（G1）
+
+真机走官方 `unitree_sdk2` 的 `unitree_hg` 低层接口，`G1Plant` 与 `MujocoPlant`
+共用同一份参考/控制器/主循环，只替换“状态从哪来、力矩往哪去”。
+真机相关代码全部收在 `src/g1_wbc/deploy/`，核心 `g1_wbc.*` 不导入它；
+`pico_live --plant g1` 只在运行时按需加载。
+
+**官方接口能拿到什么**（`unitree_hg` IDL）：
+
+| 报文 | 字段 |
+| --- | --- |
+| `LowState_` | `tick`、`mode_pr`、`mode_machine`、`imu_state`、`motor_state[35]`、`wireless_remote` |
+| `IMUState_` | `quaternion`、`gyroscope`、`accelerometer`、`rpy`、`temperature` |
+| `MotorState_` | `q`、`dq`、`ddq`、`tau_est`、`temperature[2]`、`vol`、`sensor[2]` |
+| `LowCmd_` | `q`、`dq`、`tau`、`kp`、`kd`、`mode` |
+
+**拿不到、但可以补的**（[observation.py](src/g1_wbc/observation.py)，仿真与真机
+共用同一份代码）：
+
+- 骨盆位置：固定双脚假设，用两只脚 site 的初始位置 + 腿运动学反解；
+- 骨盆姿态：IMU 四元数相对启动帧；IMU 若装在躯干，用模型补偿腰关节；
+- 骨盆速度：位置差分 + 一阶低通；角速度取 IMU 陀螺（IMU 不在骨盆时用姿态差分）；
+- CoM / 头 / 手 / 脚：模型 + 关节角正运动学；
+- 接触：脚 site 相对启动位置的残差阈值（0/1，每脚；没有足底力只能近似）。
+
+世界系基准取模型里的标称站姿常量（`RobotModel.home_base`），真机流程同样要求
+从标称站姿启动；估计器不读任何运行时真值。**仿真侧 `state()` 也只输出估计值**，
+真值放在 `telemetry()["truth"]`，只给指标使用。
+
+**拿不到、也补不了的**：足底接触力、摩擦系数、滑移量（G1 低层报文没有足底力）。
+因此 WBC 仍按“8 点固定接触”求解，真机只能靠运动学接触判据和 CoM 裕度做降级；
+一旦单脚抬起/滑移，固定双脚估计会漂移。这条限制在任务包络内可接受，超出就必须
+升级为踏步/落脚规划。
+
+**已实现的安全层**（[hardware.py](src/g1_wbc/deploy/hardware.py)）：`lowstate` 超时、
+电机过温、力矩限幅、关节软限位、力矩变化率限制；任何故障都进入 FAULT 并下发
+零力矩，不会继续用错误状态解 QP。
+
+```bash
+# 真机：需要机器人处于默认站姿、低层控制模式、急停可用（建议先吊装）
+./scripts/pico.sh --plant g1 --net eth0 --hz 250
+```
+
+真机默认 250 Hz：Python 版 WBC 单步 p95 已超过 2 ms，500 Hz 需要 C++/编译型
+WBC，见“已知限制”。`tests/test_deploy.py` 用 mock 低层接口验证了关节顺序、
+固定双脚估计、安全限幅，以及“仿真 state 不含骨盆真值”，不需要真机或
+`unitree_sdk2py`。
+
 ## 结果（`pico_stand`，因果基线）
 
 源数据 `data/json/pico_stand.json`：真人 15 关节 PICO 录制 87.70 s、50 Hz、4386 帧。
@@ -110,31 +167,49 @@ PYTHONPATH=src python -m unittest discover -s tests -v
 运行：`PYTHONPATH=src python -m g1_wbc.bench`（500 Hz、`control_every=1`、
 `bandwidth=40 rad/s`、起步 2.0 s + 保持 0.6 s）。动作窗口 0–87.7 s：
 
-| 指标 | 因果 WBC | RL bodylog |
+| 指标 | 因果 WBC（估计状态） | RL bodylog |
 | --- | --- | --- |
-| 手 body RMSE（vs 重定向掌心目标） | **162.2 mm** | 266.0 mm |
-| 手世界系 RMSE（vs 指令） | **36.7 mm** | —（RL root 固定在原点，无世界系） |
-| 手 RMSE（vs 因果参考） | 22.8 mm | — |
-| 手姿态 RMSE | **7.81°** | 54.48° |
-| 头 body pp x/y/z（骨盆系） | 283.2 / 261.0 / 101.5 mm | **227.0 / 180.2 / 54.9 mm** |
-| 头 pitch pp | 67.8° | **36.1°** |
-| 关节 acc RMS @31.75 Hz | **6.12 rad/s²** | 7.69 rad/s² |
-| CoM 裕度最小 | +15.9 mm | — |
-| 足端漂移最大 | 36.6 mm | — |
+| 手 body RMSE（vs 重定向掌心目标） | **162.4 mm** | 266.0 mm |
+| 手世界系 RMSE（vs 指令） | **40.3 mm** | —（RL root 固定在原点，无世界系） |
+| 手 RMSE（vs 因果参考） | 28.1 mm | — |
+| 手姿态 RMSE | **7.92°** | 54.48° |
+| 头 body pp x/y/z（骨盆系） | 282.9 / 262.3 / 101.6 mm | **227.0 / 180.2 / 54.9 mm** |
+| 头 pitch pp | 67.2° | **36.1°** |
+| 关节 acc RMS @31.75 Hz | **6.09 rad/s²** | 7.69 rad/s² |
+| CoM 裕度最小 | +22.4 mm | — |
+| 足端漂移最大 | 35.0 mm | — |
+| 峰值力矩利用率 / RMS | 1.00 / 0.151 | — |
+| 关节限位最小余量 | **−0.89°（越限）** | — |
 | QP 失败 | 0 | — |
+| QP 求解耗时 | 均值 3.0 ms，p95 3.4 ms | — |
 | 指令延迟（50 Hz 帧龄） | 均值 9.0 ms | — |
-| 不摔倒 | 是（base_z min 0.257 m，倾角 34.6°） | — |
-| 实时因子 | 0.48x | — |
+| 不摔倒 | 是（base_z min 0.261 m，倾角 34.0°） | — |
+| 实时因子 | 0.49x（本次全量 185 s） | — |
+
+估计误差（估计状态 vs 仿真真值，仅仿真可算）：
+
+| 量 | 误差 |
+| --- | --- |
+| 骨盆位置 | RMS 14.1 mm，最大 23.9 mm |
+| 骨盆姿态 | RMS 0.03° |
+| CoM | RMS 14.0 mm |
+| 手 site | RMS 19.9 mm |
+| 接触判据不一致 | 0.034% 的控制拍 |
 
 > `手 body` 口径把目标放在初始骨盆系、实际放在当前骨盆系，因此包含骨盆倾斜
-> （本动作峰值 34.6°）；`手世界系` 是纯追踪误差。RL 日志的 root 固定在原点，
+> （本动作峰值 34.0°）；`手世界系` 是纯追踪误差。RL 日志的 root 固定在原点，
 > 只能按 body 口径比较，两者使用同一公式。
 
 结论：
 
+- 把控制器输入换成“真机可得的估计状态”后，结果与之前用真值的基线几乎一致
+  （手 body 162.2 → 162.4 mm，头 283.2 → 282.9 mm）：本动作里固定双脚假设成立，
+  估计误差只有厘米级，所以这条技术路线在本任务包络内可用。
 - 因果化后手部追踪与平滑度**优于** RL 日志；头部晃动明显大于 RL——RL 的躯干/头部
   更稳，这是本项目下一步的主要差距。
-- 足端漂移 36.6 mm、最低骨盆 0.257 m 是“固定双脚复现深蹲”的代价，如实列出。
+- 足端漂移 35.0 mm、最低骨盆 0.261 m 是“固定双脚复现深蹲”的代价，如实列出。
+- 深蹲段峰值力矩利用率 1.0（非臂关节也打满）、关节限位最小余量 **−0.89°**
+  （已有腰/腿关节越过模型限位），说明该动作已超出 G1 的安全工作区。
 - 旧文档中的 RL 手部 185.3 mm 使用了未落盘的另一种偏置口径；本仓库以
   `rl_compare.py` 的可复现口径为准（严格 232.3 / 每手常数偏置校准 218.8 /
   掌心目标 266.0 mm）。
@@ -199,14 +274,21 @@ a_com   = ω² (com_ref − com) − 2ζω v_com,   ω = 3.2, ζ = 0.9
 
 ## 已知限制
 
-1. **头部晃动**：283/261/101 mm，大于 RL 的 227/180/55 mm。固定双脚 + 深蹲前倾
+1. **头部晃动**：283/262/102 mm，大于 RL 的 227/180/55 mm。固定双脚 + 深蹲前倾
    下，头部水平任务与躯干跟随存在冲突；需要踏步/落脚规划扩大支撑面。
-2. **足端漂移 36.6 mm**：固定双脚假设下的累计滑动；更大范围伸取需要踏步。
-3. **实时性**：本机 WBC 单步 QP 均值 2.8 ms（p95 4.6 ms），整段实时因子 0.48
-   （同机有其它任务时更低）。真机 500 Hz 部署需要控制器分核/实时线程；算力不足
-   时用 `--control-every 2`（250 Hz）。
+2. **足端漂移 35.0 mm**：固定双脚假设下的累计滑动；更大范围伸取需要踏步。
+   这部分滑动会原样进估计误差（本动作骨盆位置估计最大 23.9 mm）。
+3. **实时性**：本机 WBC 单步 QP 均值 2.8–3.0 ms（p95 3.4–7.1 ms，随同机负载），
+   整段实时因子 0.29–0.49。p95 已超过 2 ms 控制周期，真机 500 Hz 部署需要控制器
+   分核/实时线程；算力不足时用 `--control-every 2`（250 Hz）。20 s 对比：250 Hz
+   手 136.2 vs 500 Hz 134.4 mm、关节 acc 9.58 vs 7.59 rad/s²——跟踪接近、
+   平滑度下降约 26%，真机 250 Hz 可用但不如 500 Hz。
 4. **源动作超出 G1 能力**：躯干前倾峰值 74° vs 腰部 ±29.8°，骨盆下沉 0.29 m，
-   多数帧手位超出臂展；当前指标是“在不摔倒前提下尽量跟”的结果。
+   多数帧手位超出臂展；当前指标是“在不摔倒前提下尽量跟”的结果。深蹲段非臂关节
+   力矩打满、关节限位最小余量 **−0.89°**，已越过模型限位。
+5. **还没有建模的真机差异**：IMU 噪声/偏置、关节摩擦与回差、通信延迟、真机
+   力矩模式（`kp=0, kd=0.1`）与仿真位置伺服的差异。这些不会改变控制器的信息集，
+   但会让实际效果比本表更差，上机前需要系统辨识和保守包络。
 
 ## 命令行变更
 
@@ -218,8 +300,9 @@ a_com   = ω² (com_ref − com) − 2ζω v_com,   ω = 3.2, ζ = 0.9
   `--control-every`、`--no-rl`、`--out`；
 - `live`：`--stream`、`--scenario`、`--loop`、`--speed`、`--bandwidth`、
   `--control-every`、`--viewer-hz`、`--no-viewer`、`--no-markers`；
-- `pico_live`：`--scale`、`--yaw`、`--monitor`、`--no-rotation`、`--bandwidth`、
-  `--control-every`、`--viewer-hz`、`--port`。
+- `pico_live`：`--plant {sim,g1}`、`--scale`、`--yaw`、`--monitor`、
+  `--no-rotation`、`--bandwidth`、`--control-every`、`--hz`、`--net`、`--domain`、
+  `--log-every`、`--viewer-hz`、`--port`。
 
 ## 文件结构
 
@@ -238,16 +321,23 @@ src/g1_wbc/
 ├── metrics_causal.py  # 指标
 ├── rl_compare.py      # RL 对比
 ├── wbc_dyn.py         # 动力学 WBC
+├── observation.py     # 传感器样本 + 固定双脚浮基估计（仿真/真机共用）
 ├── model.py           # 模型与索引
 ├── scene.py           # 关键帧场景上下文
 ├── scenarios.py       # 关键帧场景定义
 ├── trajectory.py      # 关键帧目标插值（仅目标作者，无导数）
-└── utils.py
+├── utils.py
+└── deploy/            # 真机路径（核心不导入）
+    ├── hardware.py    # unitree_hg DDS + 安全层
+    ├── plant.py       # G1Plant（实现 Plant 接口）
+    └── pipeline.py    # 真机链路组装
 
 data/json/pico_stand.json        # 源数据（只读）
 data/rl/bodylog_*.log            # RL 日志
 results/pico_stand_causal.json   # 当前唯一有效结果
 tests/test_causality.py          # 因果回归
+tests/test_deploy.py             # 真机接口/估计器/安全层（mock，无需硬件）
+tests/test_wbc_qp.py             # QP 约束装配回归
 ```
 
 ## macOS 说明

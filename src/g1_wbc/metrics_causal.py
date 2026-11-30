@@ -32,11 +32,20 @@ def _quat_batch_to_mat(q):
     return R
 
 
+def _arr(log, key):
+    """优先取评估用真值（仿真提供），否则取控制器可见的估计值。"""
+    alt = f"{key}_true"
+    val = log.get(alt)
+    if val is not None and len(val) == len(log["t"]):
+        return np.asarray(val, float)
+    return np.asarray(log[key], float)
+
+
 def _body_positions(log, key, base_key="base_pos", base_quat_key="base_quat"):
     """把世界系位置（每帧 3 或 6 维）转到当前骨盆系。"""
-    pos = np.asarray(log[key], float)
-    base = np.asarray(log[base_key], float)
-    R = _quat_batch_to_mat(np.asarray(log[base_quat_key], float))
+    pos = _arr(log, key)
+    base = _arr(log, base_key)
+    R = _quat_batch_to_mat(_arr(log, base_quat_key))
     shape = pos.shape
     p = pos.reshape(len(pos), -1, 3)
     out = np.einsum("nij,nkj->nki", np.transpose(R, (0, 2, 1)),
@@ -62,14 +71,14 @@ def detect_fall(log):
         return {"fell": False, "fall_time_s": float(t[-1]) if len(t) else 0.0,
                 "fall_reason": None, "fall_idx": -1}
     dt = float(t[1] - t[0])
-    q = np.asarray(log["qpos"], float)
+    q = _arr(log, "qpos")
     x, y = q[:, 4], q[:, 5]
     tilt = np.degrees(np.arccos(np.clip(1.0 - 2.0 * (x * x + y * y), -1, 1)))
-    fc = np.asarray(log.get("foot_contact", np.zeros((len(t), 2))), float)
-    ft = np.asarray(log.get("foot_tilt", np.zeros((len(t), 2))), float)
-    margin = np.asarray(log["margin"], float)
-    base_z = np.asarray(log["base_pos"], float)[:, 2]
-    head_z = np.asarray(log["head_pos"], float)[:, 2]
+    fc = _arr(log, "foot_contact")
+    ft = _arr(log, "foot_tilt")
+    margin = _arr(log, "margin")
+    base_z = _arr(log, "base_pos")[:, 2]
+    head_z = _arr(log, "head_pos")[:, 2]
 
     def n(dur):
         return max(1, int(round(dur / dt)))
@@ -110,6 +119,39 @@ def _resample(x, t, hz):
     return out.reshape((len(grid),) + x.shape[1:])
 
 
+def _estimator_metrics(log, mask):
+    """估计误差：估计器输出 vs 仿真真值（只有仿真日志有 `*_true`）。"""
+    t = log["t"]
+    need = ("base_pos_true", "base_quat_true", "com_true",
+            "hand_pos_true", "foot_contact_true")
+    if not all(k in log and len(log[k]) == len(t) for k in need):
+        return {}
+    base_e = np.asarray(log["base_pos"], float)[mask]
+    base_t = np.asarray(log["base_pos_true"], float)[mask]
+    dpos = np.linalg.norm(base_e - base_t, axis=1)
+    qe = np.asarray(log["base_quat"], float)[mask]
+    qt = np.asarray(log["base_quat_true"], float)[mask]
+    tilt = np.array([np.linalg.norm(quat_error(qt[i], qe[i]))
+                      for i in range(len(qe))])
+    com_e = np.asarray(log["com"], float)[mask]
+    com_t = np.asarray(log["com_true"], float)[mask]
+    hand_e = np.asarray(log["hand_pos"], float)[mask]
+    hand_t = np.asarray(log["hand_pos_true"], float)[mask]
+    fc_e = np.asarray(log["foot_contact"], float)[mask]
+    fc_t = np.asarray(log["foot_contact_true"], float)[mask]
+    return {
+        "base_pos_rmse_mm": float(np.sqrt(np.mean(dpos ** 2)) * 1e3),
+        "base_pos_max_mm": float(np.max(dpos) * 1e3),
+        "base_tilt_rmse_deg": float(np.degrees(np.sqrt(np.mean(tilt ** 2)))),
+        "com_rmse_mm": float(np.sqrt(np.mean(
+            np.sum((com_e - com_t) ** 2, axis=1))) * 1e3),
+        "hand_rmse_mm": float(np.sqrt(np.mean(
+            np.sum((hand_e - hand_t) ** 2, axis=1))) * 1e3),
+        "contact_mismatch_frac": float(np.mean(
+            np.abs(fc_e - fc_t) > 0.5)) if fc_e.size else 0.0,
+    }
+
+
 def compute(res, robot, action_duration):
     log = res.log
     t = np.asarray(log["t"], float)
@@ -126,9 +168,9 @@ def compute(res, robot, action_duration):
         mask = t >= startup
 
     cmd = np.asarray(log["cmd_pos"], float)
-    hand = np.asarray(log["hand_pos"], float)
+    hand = _arr(log, "hand_pos")
     ref = np.asarray(log["ref_pos"], float)
-    base0 = np.asarray(log["base_pos"], float)[0]
+    base0 = _arr(log, "base_pos")[0]
     hand_body = _body_positions(log, "hand_pos")
     ref_body = _body_positions(log, "ref_pos")
     cmd_body = cmd - np.tile(base0, 2)[None, :]
@@ -142,7 +184,7 @@ def compute(res, robot, action_duration):
     e_world = combined(hand - cmd)
 
     cq = np.asarray(log["cmd_quat"], float)
-    hq = np.asarray(log["hand_quat"], float)
+    hq = _arr(log, "hand_quat")
     rot = np.stack([
         np.rad2deg([np.linalg.norm(quat_error(cq[i, 4 * k:4 * k + 4],
                                               hq[i, 4 * k:4 * k + 4]))
@@ -152,20 +194,30 @@ def compute(res, robot, action_duration):
     head_body = _body_positions(log, "head_pos")
     head_pp = np.ptp(head_body[mask], axis=0) * 1e3
 
-    q = np.asarray(log["qpos"], float)
+    q = _arr(log, "qpos")
     x, y = q[:, 4], q[:, 5]
     tilt = np.degrees(np.arccos(np.clip(1.0 - 2.0 * (x * x + y * y), -1, 1)))
-    hq_head = np.asarray(log["head_quat"], float)
+    qj = q[:, robot.body_qpos_adr]
+    joint_margin = np.degrees(np.minimum(
+        qj - robot.body_joint_lo, robot.body_joint_hi - qj))[:, :robot.n_nonarm]
+
+    act = np.asarray(robot.body_act_ids, int)
+    lim = np.abs(robot.model.actuator_forcerange[act, 0]) * config.WBC_TAU_LIMIT_SCALE
+    lim = np.where(lim > 1e-6, lim, config.WBC_TAU_FALLBACK)
+    tau = np.asarray(log["tau"], float)
+    util = np.abs(tau) / np.maximum(lim, 1e-9)
+    foot_tilt = _arr(log, "foot_tilt")
+    hq_head = _arr(log, "head_quat")
     pitch = np.rad2deg(np.arcsin(np.clip(
         2.0 * (hq_head[:, 0] * hq_head[:, 2]
                - hq_head[:, 3] * hq_head[:, 1]), -1, 1)))
 
-    foot = np.asarray(log["foot_pos"], float)
+    foot = _arr(log, "foot_pos")
     foot_drift = np.linalg.norm(foot - foot[0], axis=1)
-    qv = np.asarray(log["qvel"], float)[:, robot.body_dof_adr]
+    qv = _arr(log, "qvel")[:, robot.body_dof_adr]
     qv_r = _resample(qv, t, RL_HZ)
     acc_r = np.diff(qv_r, axis=0) * RL_HZ
-    palm = np.asarray(log["hand_pos"], float)
+    palm = _arr(log, "hand_pos")
     palm_r = _resample(palm, t, RL_HZ)
     palm_acc_r = np.diff(palm_r, n=2, axis=0) * RL_HZ ** 2
 
@@ -202,13 +254,21 @@ def compute(res, robot, action_duration):
         },
         "head_pitch_pp_deg": float(pitch[mask].max() - pitch[mask].min()),
         "balance": {
-            "margin_min_mm": float(np.min(log["margin"][mask]) * 1e3),
+            "margin_min_mm": float(np.min(_arr(log, "margin")[mask]) * 1e3),
             "foot_drift_max_mm": float(np.max(foot_drift[mask]) * 1e3),
             "tilt_max_deg": float(tilt[mask].max()),
-            "base_z_min": float(np.asarray(log["base_pos"], float)[mask, 2].min()),
-            "foot_contact_min": int(np.min(np.asarray(log["foot_contact"],
-                                                      int)[mask])),
-            "ncon_min": int(np.min(np.asarray(log["ncon"], int)[mask])),
+            "foot_tilt_max_deg": float(foot_tilt[mask].max()),
+            "base_z_min": float(_arr(log, "base_pos")[mask, 2].min()),
+            "foot_contact_min": int(np.min(
+                _arr(log, "foot_contact").astype(int)[mask])),
+            "ncon_min": int(np.min(np.asarray(log["ncon"], int)[mask]))
+            if len(log["ncon"]) else -1,
+        },
+        "torque": {
+            "max_util": float(np.max(util[mask])),
+            "max_util_nonarm": float(np.max(util[mask][:, :robot.n_nonarm])),
+            "rms_util": float(np.sqrt(np.mean(util[mask] ** 2))),
+            "joint_limit_min_margin_deg": float(np.min(joint_margin[mask])),
         },
         "smoothness": {
             "joint_acc_rms_31_75hz": float(np.sqrt(np.mean(acc_r ** 2))),
@@ -228,4 +288,7 @@ def compute(res, robot, action_duration):
             "cmd_age_max_ms": float(np.max(lag) * 1e3),
         },
     }
+    est = _estimator_metrics(log, mask)
+    if est:
+        out["estimator"] = est
     return out
