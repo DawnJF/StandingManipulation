@@ -5,8 +5,8 @@ import unittest
 
 import numpy as np
 
-from g1_wbc.commands import ArrayStream
-from g1_wbc.controllers import WbcController
+from g1_wbc.command.streams import ArrayStream
+from g1_wbc.control.controller import WbcController
 from g1_wbc.deploy.hardware import (
     G1_JOINT_ORDER,
     LowCmd,
@@ -103,7 +103,7 @@ class HardwareTest(unittest.TestCase):
 
     def test_sim_plant_state_has_no_base_truth(self):
         """仿真 plant 的 state() 也不能暴露骨盆真值：只喂关节 + IMU。"""
-        from g1_wbc.plants import MujocoPlant
+        from g1_wbc.plant import MujocoPlant
 
         import mujoco
 

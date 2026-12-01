@@ -21,8 +21,8 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from .commands import CommandFrame, CommandStream, _as_frame
-from .utils import mat_to_quat, quat_to_mat
+from .streams import CommandFrame, CommandStream, _as_frame
+from ..utils import mat_to_quat, quat_to_mat
 
 BONES = (
     "root", "thigh_l", "calf_l", "foot_l", "ball_l",

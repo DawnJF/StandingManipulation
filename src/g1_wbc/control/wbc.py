@@ -32,8 +32,8 @@ import scipy.sparse as spa
 from clarabel import DefaultSettings, DefaultSolver, NonnegativeConeT, SolverStatus, ZeroConeT
 from qpsolvers import solve_qp
 
-from . import config
-from .utils import mat_to_quat, quat_error
+from .. import config
+from ..utils import mat_to_quat, quat_error
 
 
 def _clip(vec, limit):

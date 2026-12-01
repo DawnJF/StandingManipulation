@@ -9,7 +9,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from g1_wbc.scenarios import get_scenario
+from g1_wbc.definitions import get_scenario
 from g1_wbc.trajectory import BimanualTrajectory, MinJerkSpline
 
 # demo 起始手位置（自然下垂），姿态为单位四元数

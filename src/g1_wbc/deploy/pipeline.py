@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .. import config
-from ..controllers import WbcController
+from ..control.controller import WbcController
 from ..pipeline import make_posture, make_reference
 from ..runner import RealtimeRunner
 from . import config as real

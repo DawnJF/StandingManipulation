@@ -44,7 +44,7 @@ G1 世界系（R_g1 = A @ R_rel @ A^T），最后转成绕世界 x/y/z 的 RPY�
 `take_scenario(key)` 只读缓存，不解析 FBX；FBX 缺失时场景照常可用。
 重建缓存：
 
-    python -m g1_wbc.fbx_motion --build take01 take02 take03
+    python -m g1_wbc.fbx --build take01 take02 take03
 """
 
 from __future__ import annotations
@@ -550,7 +550,7 @@ def take_scenario(key):
         build_take(key, verbose=True)
     data = np.load(path, allow_pickle=False)
 
-    from .scenarios import Scenario  # 延迟导入，避免循环依赖
+    from .definitions import Scenario  # 延迟导入，避免循环依赖
 
     return Scenario(
         key=key,

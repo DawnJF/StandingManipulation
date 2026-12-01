@@ -52,13 +52,13 @@ Plant：MujocoPlant（τ → 位置伺服 → mj_step）
 
 | 文件 | 职责 |
 | --- | --- |
-| [commands.py](src/g1_wbc/commands.py) | `CommandFrame`、`CommandStream`、`ArrayStream`、`StartupApproach` |
-| [pico_stream.py](src/g1_wbc/pico_stream.py) | PICO JSON → 50 Hz 因果指令流（第 0 帧标定） |
-| [reference.py](src/g1_wbc/reference.py) | `CausalHandReference`、`HoldPosture`、`RobotState` |
-| [controllers.py](src/g1_wbc/controllers.py) | `Controller` ABC、`WbcController` |
-| [wbc_dyn.py](src/g1_wbc/wbc_dyn.py) | 全身逆动力学 QP（预分配约束、状态由外部注入） |
-| [plants.py](src/g1_wbc/plants.py) | `Plant` ABC、`MujocoPlant`（仿真也只喂传感器量） |
-| [observation.py](src/g1_wbc/observation.py) | `SensorSample`、固定双脚浮基估计（IMU + 腿运动学，仿真/真机共用） |
+| [command/streams.py](src/g1_wbc/command/streams.py) | `CommandFrame`、`CommandStream`、`ArrayStream`、`StartupApproach` |
+| [command/pico.py](src/g1_wbc/command/pico.py) | PICO JSON → 50 Hz 因果指令流（第 0 帧标定） |
+| [control/reference.py](src/g1_wbc/control/reference.py) | `CausalHandReference`、`HoldPosture`、`RobotState` |
+| [control/controller.py](src/g1_wbc/control/controller.py) | `Controller` ABC、`WbcController` |
+| [control/wbc.py](src/g1_wbc/control/wbc.py) | 全身逆动力学 QP（预分配约束、状态由外部注入） |
+| [control/observation.py](src/g1_wbc/control/observation.py) | `SensorSample`、固定双脚浮基估计（IMU + 腿运动学，仿真/真机共用） |
+| [plant.py](src/g1_wbc/plant.py) | `Plant` ABC、`MujocoPlant`（仿真也只喂传感器量） |
 | [deploy/hardware.py](src/g1_wbc/deploy/hardware.py) | 官方 `unitree_hg` 低层接口、力矩/温度/超时安全层 |
 | [deploy/plant.py](src/g1_wbc/deploy/plant.py) | `G1Plant`（真机），实现同一个 `Plant` 接口 |
 | [runner.py](src/g1_wbc/runner.py) | 因果主循环、日志、viewer 同步 |
@@ -66,8 +66,8 @@ Plant：MujocoPlant（τ → 位置伺服 → mj_step）
 | [bench.py](src/g1_wbc/bench.py) | 无渲染评估 |
 | [live.py](src/g1_wbc/live.py) | MuJoCo viewer 实时回放 |
 | [pico_live.py](src/g1_wbc/pico_live.py) | PICO 手柄 TCP 遥操作（`--plant sim\\|g1`） |
-| [metrics_causal.py](src/g1_wbc/metrics_causal.py) | 因果闭环指标 |
-| [rl_compare.py](src/g1_wbc/rl_compare.py) | RL bodylog 解析与同口径对比 |
+| [eval/metrics.py](src/g1_wbc/eval/metrics.py) | 因果闭环指标 |
+| [eval/rl_compare.py](src/g1_wbc/eval/rl_compare.py) | RL bodylog 解析与同口径对比 |
 
 > 旧 `sim.py` / `realtime.py` / `metrics.py` / `governor.py` / `kin_check.py` /
 > `pico_motion.py` / `demo.py` / `wbc.py`（运动学 QP）已删除。它们包含离线规划、
@@ -126,7 +126,7 @@ PYTHONPATH=src python -m unittest discover -s tests -v
 | `MotorState_` | `q`、`dq`、`ddq`、`tau_est`、`temperature[2]`、`vol`、`sensor[2]` |
 | `LowCmd_` | `q`、`dq`、`tau`、`kp`、`kd`、`mode` |
 
-**拿不到、但可以补的**（[observation.py](src/g1_wbc/observation.py)，仿真与真机
+**拿不到、但可以补的**（[observation.py](src/g1_wbc/control/observation.py)，仿真与真机
 共用同一份代码）：
 
 - 骨盆位置：固定双脚假设，用两只脚 site 的初始位置 + 腿运动学反解；
@@ -211,12 +211,12 @@ WBC，见“已知限制”。`tests/test_deploy.py` 用 mock 低层接口验证
 - 深蹲段峰值力矩利用率 1.0（非臂关节也打满）、关节限位最小余量 **−0.89°**
   （已有腰/腿关节越过模型限位），说明该动作已超出 G1 的安全工作区。
 - 旧文档中的 RL 手部 185.3 mm 使用了未落盘的另一种偏置口径；本仓库以
-  `rl_compare.py` 的可复现口径为准（严格 232.3 / 每手常数偏置校准 218.8 /
+  `eval/rl_compare.py` 的可复现口径为准（严格 232.3 / 每手常数偏置校准 218.8 /
   掌心目标 266.0 mm）。
 
 ### 与 RL 的口径
 
-`rl_compare.py` 从 bodylog JSON 读取 `qpos/qvel/xpos/xquat/rootquat`：
+`eval/rl_compare.py` 从 bodylog JSON 读取 `qpos/qvel/xpos/xquat/rootquat`：
 
 - `xpos/xquat` 是世界系、root 固定在原点；29 个 body 的顺序为
   `0-5` 左腿、`6-11` 右腿、`12` pelvis、`13` waist_roll、`14` torso、
@@ -308,26 +308,34 @@ a_com   = ω² (com_ref − com) − 2ζω v_com,   ω = 3.2, ζ = 0.9
 
 ```text
 src/g1_wbc/
-├── commands.py        # 因果命令流
-├── pico_stream.py     # PICO JSON -> 指令流
-├── reference.py       # 因果手部/姿态参考
-├── controllers.py     # Controller ABC + WbcController
-├── plants.py          # Plant ABC + MujocoPlant
+├── config.py          # 全局配置
+├── utils.py           # 四元数/多边形工具
+├── command/           # 因果指令层
+│   ├── streams.py     # CommandFrame/CommandStream/StartupApproach
+│   └── pico.py        # PICO JSON -> 指令流
+├── control/           # 控制层
+│   ├── reference.py   # 因果手部/姿态参考
+│   ├── observation.py # 传感器样本 + 固定双脚浮基估计（仿真/真机共用）
+│   ├── wbc.py         # 动力学 WBC
+│   └── controller.py  # Controller ABC + WbcController
+├── plant.py           # Plant ABC + MujocoPlant
+├── model.py           # 模型与索引
 ├── runner.py          # 因果主循环
 ├── pipeline.py        # PICO 组装
-├── bench.py           # 评估
-├── live.py            # viewer 回放
-├── pico_live.py       # PICO TCP 遥操作
-├── metrics_causal.py  # 指标
-├── rl_compare.py      # RL 对比
-├── wbc_dyn.py         # 动力学 WBC
-├── observation.py     # 传感器样本 + 固定双脚浮基估计（仿真/真机共用）
-├── model.py           # 模型与索引
 ├── scene.py           # 关键帧场景上下文
-├── scenarios.py       # 关键帧场景定义
+├── definitions.py     # 关键帧场景定义
 ├── trajectory.py      # 关键帧目标插值（仅目标作者，无导数）
-├── utils.py
+├── fbx.py             # FBX 动捕 -> 关键帧目标
+├── bench.py           # 评估入口
+├── live.py            # viewer 回放入口
+├── pico_live.py       # PICO TCP 遥操入口（--plant sim|g1）
+├── eval/              # 评估层
+│   ├── metrics.py     # 因果闭环指标
+│   └── rl_compare.py  # RL 对比
+├── tools/             # 离线数据工具
+│   └── ue_mocap.py    # UE 录制 -> 15 骨骼中转 JSON
 └── deploy/            # 真机路径（核心不导入）
+    ├── config.py      # 真机常量
     ├── hardware.py    # unitree_hg DDS + 安全层
     ├── plant.py       # G1Plant（实现 Plant 接口）
     └── pipeline.py    # 真机链路组装

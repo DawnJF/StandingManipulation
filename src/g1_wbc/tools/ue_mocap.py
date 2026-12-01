@@ -17,10 +17,10 @@ UE 是左手系（y 向右），因此 y 轴取反。对一个反射 M = diag(1,
 用法
 ----
     # 检查数据完整性 / Hold 段 / 双脚漂移
-    python -m g1_wbc.ue_mocap --input data/json_ue/<rec>.json --probe
+    python -m g1_wbc.tools.ue_mocap --input data/json_ue/<rec>.json --probe
 
     # 抽取双脚不动片段（秒，相对录制起点），写出中转 JSON 与源格式切片
-    python -m g1_wbc.ue_mocap --input data/json_ue/<rec>.json \
+    python -m g1_wbc.tools.ue_mocap --input data/json_ue/<rec>.json \
         --start 58.7 --end 146.4 --name pico_stand
 """
 
@@ -34,7 +34,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import config
+from .. import config
 
 SOURCE_DIR = config.PKG_ROOT / "data" / "json_ue"
 TARGET_DIR = config.PKG_ROOT / "data" / "json"

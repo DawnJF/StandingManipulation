@@ -23,7 +23,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .utils import quat_slerp
+from ..utils import quat_slerp
 
 
 @dataclass

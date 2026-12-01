@@ -1,6 +1,6 @@
 """真机 G1 的 `Plant` 实现：官方 DDS + 固定双脚估计 + 安全层。
 
-这是 `g1_wbc.deploy` 路径的一部分；核心仿真链路（`g1_wbc.plants`）不导入
+这是 `g1_wbc.deploy` 路径的一部分；核心仿真链路（`g1_wbc.plant`）不导入
 本模块。真机侧与仿真侧只共享 `Plant` 接口、参考、控制器和主循环。
 """
 
@@ -12,9 +12,9 @@ import numpy as np
 
 from .. import config as core
 from ..model import RobotModel
-from ..observation import FixedFootEstimator
-from ..plants import Plant
-from ..reference import RobotState
+from ..control.observation import FixedFootEstimator
+from ..control.reference import RobotState
+from ..plant import Plant
 from ..utils import quat_to_mat
 from . import config as real
 from .hardware import (

@@ -16,9 +16,9 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from . import config
-from .commands import CommandFrame
-from .utils import quat_error, quat_mul, quat_slerp
+from .. import config
+from ..command.streams import CommandFrame
+from ..utils import quat_error, quat_mul, quat_slerp
 
 
 def clip_norm(vec, limit):

@@ -12,7 +12,7 @@ from abc import ABC, abstractmethod
 import numpy as np
 
 from .reference import PostureState, RobotState
-from .wbc_dyn import WholeBodyWBC
+from .wbc import WholeBodyWBC
 
 
 class Controller(ABC):

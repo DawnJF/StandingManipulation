@@ -21,8 +21,8 @@ import numpy as np
 
 from . import config
 from .model import RobotModel
-from .observation import FixedFootEstimator, SensorSample
-from .reference import RobotState
+from .control.observation import FixedFootEstimator, SensorSample
+from .control.reference import RobotState
 from .utils import mat_to_quat
 
 

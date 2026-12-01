@@ -26,9 +26,9 @@ from pathlib import Path
 import numpy as np
 
 from . import config
-from .commands import CommandFrame, CommandStream
-from .controllers import WbcController
-from .metrics_causal import compute
+from .command.streams import CommandFrame, CommandStream
+from .control.controller import WbcController
+from .eval.metrics import compute
 from .pipeline import build_runner, make_posture, make_reference
 from .runner import RealtimeRunner
 from .scene import Scene
@@ -360,7 +360,7 @@ def run_follow(args, scene, receiver, basis):
     import mujoco.viewer
 
     r = scene.robot
-    from .plants import MujocoPlant
+    from .plant import MujocoPlant
     plant = MujocoPlant(r)
     plant.reset()
     state = plant.state()

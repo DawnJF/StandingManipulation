@@ -1,7 +1,7 @@
 """场景上下文：机器人、关键帧目标、支撑多边形与相机。
 
 `Scene` 只负责“数据与模型”，不包含任何控制逻辑。PICO 场景不走这里，
-而是直接用 `pico_stream.PicoJsonStream`。
+而是直接用 `command.pico.PicoJsonStream`。
 """
 
 from __future__ import annotations
@@ -10,9 +10,9 @@ import mujoco
 import numpy as np
 
 from . import config
-from .commands import ArrayBuilder, StartupApproach
+from .command.streams import ArrayBuilder, StartupApproach
 from .model import RobotModel
-from .scenarios import get_scenario
+from .definitions import get_scenario
 from .trajectory import BimanualTrajectory
 from .utils import polygon_centroid
 

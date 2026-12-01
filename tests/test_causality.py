@@ -8,13 +8,13 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from g1_wbc.commands import ArrayBuilder, StartupApproach
-from g1_wbc.controllers import Controller
+from g1_wbc.command.streams import ArrayBuilder, StartupApproach
+from g1_wbc.control.controller import Controller
 from g1_wbc.model import RobotModel
-from g1_wbc.pico_stream import PicoJsonStream, PicoRetarget
+from g1_wbc.command.pico import PicoJsonStream, PicoRetarget
 from g1_wbc.pipeline import make_posture
-from g1_wbc.plants import MujocoPlant
-from g1_wbc.reference import CausalHandReference
+from g1_wbc.plant import MujocoPlant
+from g1_wbc.control.reference import CausalHandReference
 from g1_wbc.runner import RealtimeRunner
 
 

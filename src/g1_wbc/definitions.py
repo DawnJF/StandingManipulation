@@ -8,7 +8,7 @@
 from dataclasses import dataclass
 from typing import Optional, Tuple
 
-from .fbx_motion import take_scenario
+from .fbx import take_scenario
 
 Row = Optional[Tuple[float, float, float]]
 Rpy = Tuple[float, float, float]
@@ -574,7 +574,7 @@ SCENARIOS = {
         rpy_b=(0, -65, 0),
     ),
     # ------------------------------------------------------------------ #
-    # FBX 动捕重定向（data/fbx，逻辑见 fbx_motion.py，数据缓存在 data/retarget）
+    # FBX 动捕重定向（data/fbx，逻辑见 fbx.py，数据缓存在 data/retarget）
     "take01": take_scenario("take01"),
     "take02": take_scenario("take02"),
     "take03": take_scenario("take03"),

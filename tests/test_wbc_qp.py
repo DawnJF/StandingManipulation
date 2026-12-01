@@ -10,7 +10,7 @@ import numpy as np
 import scipy.sparse as spa
 
 from g1_wbc.model import RobotModel
-from g1_wbc.wbc_dyn import WholeBodyWBC
+from g1_wbc.control.wbc import WholeBodyWBC
 
 
 class QpAssemblyTest(unittest.TestCase):

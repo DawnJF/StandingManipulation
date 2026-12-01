@@ -30,7 +30,7 @@ import mujoco
 import numpy as np
 
 from .reference import RobotState
-from .utils import convex_hull_2d, mat_to_quat, quat_error, quat_to_mat
+from ..utils import convex_hull_2d, mat_to_quat, quat_error, quat_to_mat
 
 
 @dataclass

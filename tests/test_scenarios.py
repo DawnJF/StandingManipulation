@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from g1_wbc.scenarios import SCENARIOS, describe_scenarios, get_scenario
+from g1_wbc.definitions import SCENARIOS, describe_scenarios, get_scenario
 
 
 class ScenarioSpecTest(unittest.TestCase):

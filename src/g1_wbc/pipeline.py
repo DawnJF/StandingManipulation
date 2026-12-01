@@ -10,11 +10,11 @@ import mujoco
 import numpy as np
 
 from . import config
-from .commands import StartupApproach
-from .controllers import WbcController
-from .pico_stream import PicoJsonStream, PicoRetarget
-from .plants import MujocoPlant, Plant
-from .reference import CausalHandReference, HoldPosture
+from .command.streams import StartupApproach
+from .command.pico import PicoJsonStream, PicoRetarget
+from .control.controller import WbcController
+from .control.reference import CausalHandReference, HoldPosture
+from .plant import MujocoPlant, Plant
 from .runner import RealtimeRunner
 from .utils import polygon_centroid, polygon_edges
 

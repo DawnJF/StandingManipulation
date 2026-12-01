@@ -17,7 +17,7 @@ from pathlib import Path
 import mujoco
 
 from . import config
-from .metrics_causal import compute
+from .eval.metrics import compute
 from .model import RobotModel
 from .pipeline import build_runner, pico_pipeline
 
@@ -84,7 +84,7 @@ def main():
     args = ap.parse_args()
 
     if args.list:
-        from .scenarios import describe_scenarios
+        from .definitions import describe_scenarios
         print(describe_scenarios())
         return
 

@@ -23,8 +23,8 @@ from pathlib import Path
 
 import numpy as np
 
-from .pico_stream import PicoJsonStream, hand_site_offsets
-from .utils import mat_to_quat, quat_error, quat_to_mat
+from ..command.pico import PicoJsonStream, hand_site_offsets
+from ..utils import mat_to_quat, quat_error, quat_to_mat
 
 # 日志中的 body 索引（已核对）
 PELVIS = 12
@@ -106,11 +106,13 @@ def rl_metrics(path, robot, stream: PicoJsonStream, duration=87.7,
     # ---- 手部：RL wrist site vs PICO 源腕点 ----
     offsets = hand_site_offsets(robot)
     hand_rl = {}
+    hand_world = {}
     for side, idx in (("l", LEFT_WRIST), ("r", RIGHT_WRIST)):
         R = _rot_batch(log["xquat"][:, idx])
         world = log["xpos"][:, idx] + np.einsum(
             "nij,j->ni", R,
             offsets["left_hand" if side == "l" else "right_hand"])
+        hand_world[side] = world
         hand_rl[side] = np.einsum("nij,nj->ni", Rq, world)
 
     tt, src_l, src_r = stream.source_hand_body()
@@ -137,9 +139,14 @@ def rl_metrics(path, robot, stream: PicoJsonStream, duration=87.7,
                                + np.mean(np.sum(perr["r"] ** 2, 1)))) * 1e3
 
     # ---- 平滑度 ----
-    qv_r = _resample(log["qvel"], t, np.arange(t[0], t[-1] + 1e-9,
-                                               1.0 / RL_HZ))
+    t_rl = np.arange(t[0], t[-1] + 1e-9, 1.0 / RL_HZ)
+    qv_r = _resample(log["qvel"], t, t_rl)
     acc = np.diff(qv_r, axis=0) * RL_HZ
+    # 手部流畅度（与 WBC 指标同口径）：世界系掌心位置二阶差分
+    palm = np.concatenate([hand_world["l"], hand_world["r"]], axis=1)
+    palm_r = _resample(palm, t, t_rl)
+    palm_acc = np.diff(palm_r, n=2, axis=0) * RL_HZ ** 2
+    palm_acc_rms = float(np.sqrt(np.mean(np.sum(palm_acc ** 2, axis=1))))
 
     # ---- 手部姿态误差（RL wrist body vs 指令掌心姿态） ----
     rot = {"l": [], "r": []}
@@ -194,6 +201,7 @@ def rl_metrics(path, robot, stream: PicoJsonStream, duration=87.7,
             "joint_acc_rms_31_75hz": float(np.sqrt(np.mean(acc ** 2))),
             "joint_acc_rms_31_75hz_sub": float(np.sqrt(np.mean(
                 acc[np.arange(len(acc)) < int(subwindow * RL_HZ)] ** 2))),
+            "palm_acc_rms_31_75hz": palm_acc_rms,
         },
     }
 
@@ -218,13 +226,15 @@ def print_report(rl):
     print("  手姿态 RMSE: {:.2f} °".format(rl["hand_rot_err_deg"]))
     print("  关节 acc RMS @31.75Hz 全窗/子窗: {:.2f} / {:.2f} rad/s²".format(
         s["joint_acc_rms_31_75hz"], s["joint_acc_rms_31_75hz_sub"]))
+    print("  手 acc RMS @31.75Hz: {:.2f} m/s²".format(
+        s["palm_acc_rms_31_75hz"]))
 
 
 if __name__ == "__main__":
     import argparse
 
-    from . import config
-    from .model import RobotModel
+    from .. import config
+    from ..model import RobotModel
 
     ap = argparse.ArgumentParser(description="RL bodylog 指标")
     ap.add_argument("--rl", required=True)
@@ -233,6 +243,6 @@ if __name__ == "__main__":
     ap.add_argument("--duration", type=float, default=87.7)
     args = ap.parse_args()
     robot = RobotModel(settle_time=0.5)
-    from .pico_stream import PicoRetarget
+    from ..command.pico import PicoRetarget
     stream = PicoJsonStream(args.pico, PicoRetarget.from_robot(robot))
     print_report(rl_metrics(args.rl, robot, stream, duration=args.duration))

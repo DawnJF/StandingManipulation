@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from . import config
-from .utils import quat_error
+from .. import config
+from ..utils import quat_error
 
 RL_HZ = 31.75
 

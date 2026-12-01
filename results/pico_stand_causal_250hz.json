@@ -1,0 +1,86 @@
+{
+  "steps": 45150,
+  "duration_s": 90.298,
+  "action_window_s": [
+    2.6,
+    90.298
+  ],
+  "fell": false,
+  "fall_reason": null,
+  "fall_time_s": null,
+  "hand_pos_err_body_mm": {
+    "rmse": 163.26985051071833,
+    "mean": 112.5834982818853,
+    "max": 710.3899876540253
+  },
+  "hand_pos_err_ref_mm": {
+    "rmse": 29.042100327726082,
+    "mean": 27.42549971310513,
+    "max": 80.42092011798472
+  },
+  "hand_pos_err_world_mm": {
+    "rmse": 40.22853751450017
+  },
+  "hand_rot_err_deg": {
+    "rmse": 7.106298529553668,
+    "max": 51.60006892030048
+  },
+  "head_body_pp_mm": {
+    "x": 287.4356799584725,
+    "y": 264.3730999800959,
+    "z": 101.55163385638033
+  },
+  "head_pitch_pp_deg": 70.04788797811634,
+  "balance": {
+    "margin_min_mm": 22.236613959691358,
+    "foot_drift_max_mm": 37.764665598780894,
+    "tilt_max_deg": 35.43381337111452,
+    "foot_tilt_max_deg": 0.614903678133686,
+    "base_z_min": 0.25681537891790657,
+    "foot_contact_min": 1,
+    "ncon_min": 4
+  },
+  "torque": {
+    "max_util": 0.9999999992592506,
+    "max_util_nonarm": 0.9999999948282302,
+    "rms_util": 0.16800527791591816,
+    "joint_limit_min_margin_deg": -1.0715311122458853
+  },
+  "smoothness": {
+    "joint_acc_rms_31_75hz": 7.206732495144629,
+    "palm_acc_rms_31_75hz": 4.50639525848025
+  },
+  "controller": {
+    "qp_failures": 0,
+    "qp_solved_steps": 45150,
+    "solve_time_mean_ms": 3.4213557674128987,
+    "solve_time_p95_ms": 4.244542040396482
+  },
+  "latency": {
+    "cmd_age_mean_ms": 9.000000000001762,
+    "cmd_age_p95_ms": 18.000000000000682,
+    "cmd_age_max_ms": 18.000000000014893
+  },
+  "estimator": {
+    "base_pos_rmse_mm": 15.398037297611726,
+    "base_pos_max_mm": 25.445086967630928,
+    "base_tilt_rmse_deg": 0.03290317496678578,
+    "com_rmse_mm": 15.288470453502981,
+    "hand_rmse_mm": 21.801185175184717,
+    "contact_mismatch_frac": 0.0
+  },
+  "meta": {
+    "causal": true,
+    "stream": "pico",
+    "scenario": "pico_stand",
+    "title": "PICO 全身站立（50 Hz 流式）",
+    "bandwidth": 40.0,
+    "control_every": 2,
+    "startup_s": 2.6,
+    "action_duration_s": 87.7,
+    "run_duration_s": 90.3,
+    "wall_time_s": 122.33057558402652,
+    "realtime_factor": 0.7381637793241205,
+    "drive_markers": false
+  }
+}

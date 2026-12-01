@@ -21,10 +21,10 @@ from dataclasses import dataclass
 import mujoco
 import numpy as np
 
-from .commands import CommandStream
-from .controllers import Controller
-from .plants import Plant
-from .reference import HandReference, PostureReference
+from .command.streams import CommandStream
+from .control.controller import Controller
+from .control.reference import HandReference, PostureReference
+from .plant import Plant
 from .utils import quat_to_mat
 
 _VIEWER_SYNC_DT = 0.01

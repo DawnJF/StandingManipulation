@@ -4,7 +4,7 @@ import mujoco
 import numpy as np
 from scipy.interpolate import CubicSpline
 
-from .scenarios import get_scenario
+from .definitions import get_scenario
 from .utils import quat_mul
 
 
