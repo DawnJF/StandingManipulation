@@ -126,6 +126,8 @@ class DdsSession:
         self.lowcmd_period_ms = None
         self.last_tick_at = None
         self.tick_period = 0.0
+        self.last_stall_at = 0.0
+        self.last_stall_ms = 0.0
         self.dt = 1.0 / settings.hz
 
     def transition(self, stage, reason=""):
@@ -230,6 +232,9 @@ class DdsSession:
         now = time.perf_counter()
         self.tick_period = 0.0 if self.last_tick_at is None else now - self.last_tick_at
         self.last_tick_at = now
+        if self.tick_period > self.settings.command_timeout:
+            self.last_stall_at = now
+            self.last_stall_ms = self.tick_period * 1000.0
         events = self.events(low, keys)
         if "quit" in events or "stop" in events:
             self.transition(Stage.STOP, "操作员停止")
@@ -315,18 +320,17 @@ class DdsSession:
     def solution_expired(self, now):
         if self.solution is None:
             return "等待 WBC 解"
-        if self.tick_period > self.settings.command_timeout:
-            # 主循环自身被调度卡住时，这一拍也没发出任何命令（机器人保持上一拍），
-            # 解变旧不能归因于 WBC；下一拍重新判定，避免把宿主抖动误判成控制故障。
-            print(f"[DDS] 主循环抖动 {self.tick_period * 1000:.0f} ms", file=sys.stderr)
-            return None
         age = now - self.solution.created
         input_age = now - self.solution.state_stamp
         if age > self.settings.command_timeout:
-            return (f"WBC 求解进程 {age * 1000:.0f} ms 未出新解"
-                    f"（阈值 {self.settings.command_timeout * 1000:.0f} ms）；"
-                    "宿主机负载过高时会出现，GUI 查看器渲染会抢占 CPU，"
-                    "全量验证请用 --headless；停止发命令后仿真将转入阻尼，机器人会塌下")
+            # 区分两种原因，便于排查：主循环自己刚被挂起过，还是求解进程没跟上。
+            if now - self.last_stall_at < 2.0 * self.settings.command_timeout:
+                return (f"命令 {age * 1000:.0f} ms 未更新（阈值 "
+                        f"{self.settings.command_timeout * 1000:.0f} ms）：主循环被挂起 "
+                        f"{self.last_stall_ms:.0f} ms，宿主负载过高或进程被降优先级")
+            return (f"命令 {age * 1000:.0f} ms 未更新（阈值 "
+                    f"{self.settings.command_timeout * 1000:.0f} ms）：求解进程未出新解"
+                    f"（QP 慢或回退求解），主循环周期 {self.tick_period * 1000:.1f} ms")
         if input_age > self.settings.state_timeout:
             return (f"WBC 解所用状态已过期（{input_age * 1000:.1f} ms）；"
                     "仿真侧发布中断或 DDS 链路卡顿")
