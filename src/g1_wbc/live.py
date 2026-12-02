@@ -14,8 +14,6 @@ import sys
 import time
 from pathlib import Path
 
-import mujoco
-
 from . import config
 from .eval.metrics import compute
 from .model import RobotModel
@@ -117,7 +115,9 @@ def main():
         _print_metrics(compute(res, robot, action))
         return
 
-    with mujoco.viewer.launch_passive(robot.model, robot.data) as viewer:
+    from mujoco import viewer as mjviewer
+
+    with mjviewer.launch_passive(robot.model, robot.data) as viewer:
         _set_camera(viewer.cam)
         while viewer.is_running():
             res = runner.run(duration=stream.duration, viewer=viewer,
