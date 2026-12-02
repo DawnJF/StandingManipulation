@@ -1,5 +1,7 @@
 # Unitree G1 双手 6-DOF 追踪（因果流式 WBC）
 
+初次阅读代码：打开 [本地交互代码导读](docs/code-guide/site/index.html)（下载后用浏览器打开，无需联网），或阅读 [中文源码导读](docs/code-guide/guide.md) 与 [核心控制图文详解](docs/code-guide/control.md)。网页使用说明见 [导读目录](docs/code-guide/README.md)。
+
 在 MuJoCo 中让 Unitree G1 从站立姿态出发，**双手同时追踪各自的 6-DOF 目标位姿**
 （位置 + 姿态），全程双脚固定、不摔倒；腰和腿与手臂一起参与（允许弯腰、下蹲），
 不使用强化学习。
