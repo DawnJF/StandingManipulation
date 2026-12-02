@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 import time
 
 import numpy as np
@@ -36,7 +37,7 @@ class G1Plant(Plant):
     def __init__(
         self,
         robot: RobotModel,
-        interface: RobotInterface,
+        interface: RobotInterface | None,
         control_hz=real.REAL_CONTROL_HZ,
         limits: SafetyLimits | None = None,
         kd=real.REAL_KD,
@@ -78,10 +79,30 @@ class G1Plant(Plant):
             low = self.interface.latest()
         if low is None:
             raise RuntimeError("2 s 内没有收到 rt/lowstate，检查网口/DDS 域")
-        self._state = self.estimator.reset(low)
-        self._last_tick = low.tick
+        self.reset_observation(low)
         self._tau[:] = 0.0
         self._next_t = time.perf_counter()
+
+    def _sample_in_model_order(self, low):
+        order = self._model_to_hw
+        return replace(low, q=low.q[order], dq=low.dq[order], tau_est=low.tau_est[order])
+
+    def reset_observation(self, low):
+        self._low = low
+        self._last_tick = low.tick
+        self._state = self.estimator.reset(self._sample_in_model_order(low))
+        return self._state
+
+    def observe(self, low, dt=None):
+        self._low = low
+        if self._state is None:
+            return self.reset_observation(low)
+        if low.tick != self._last_tick:
+            self._last_tick = low.tick
+            self._state = self.estimator.update(
+                self._sample_in_model_order(low), self._dt if dt is None else dt,
+            )
+        return self._state
 
     def enable(self):
         return self.safety.engage()
@@ -104,11 +125,7 @@ class G1Plant(Plant):
             if self._state is None:
                 raise RuntimeError("没有 lowstate")
             return self._state
-        self._low = low
-        if low.tick != self._last_tick:
-            self._last_tick = low.tick
-            self._state = self.estimator.update(low, self._dt)
-        return self._state
+        return self.observe(low)
 
     def hand_poses(self):
         return self.estimator.hand_poses()

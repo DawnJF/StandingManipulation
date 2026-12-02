@@ -112,12 +112,9 @@ PYTHONPATH=src python -m unittest discover -s tests -v
 
 这三个测试通过才允许合入；它们直接对应“t 时刻不能知道未来动作”的硬约束。
 
-## 真机迁移（G1）
+## DDS 仿真与 G1 真机
 
-真机走官方 `unitree_sdk2` 的 `unitree_hg` 低层接口，`G1Plant` 与 `MujocoPlant`
-共用同一份参考/控制器/主循环，只替换“状态从哪来、力矩往哪去”。
-真机相关代码全部收在 `src/g1_wbc/deploy/`，核心 `g1_wbc.*` 不导入它；
-`pico_live --plant g1` 只在运行时按需加载。
+DDS 仿真进程与 WBC 控制程序分别启动，连接真机时只需启动控制程序。两者默认使用 Domain 0，仿真使用 `lo` 和 `mujoco/rt/*`，真机通过指定网卡使用 `rt/*`。安装、接管操作和外部 `switch_model` 仿真兼容说明见 [DDS 使用指南](docs/code-guide/dds.md)。
 
 **官方接口能拿到什么**（`unitree_hg` IDL）：
 
@@ -146,19 +143,7 @@ PYTHONPATH=src python -m unittest discover -s tests -v
 一旦单脚抬起/滑移，固定双脚估计会漂移。这条限制在任务包络内可接受，超出就必须
 升级为踏步/落脚规划。
 
-**已实现的安全层**（[hardware.py](src/g1_wbc/deploy/hardware.py)）：`lowstate` 超时、
-电机过温、力矩限幅、关节软限位、力矩变化率限制；任何故障都进入 FAULT 并下发
-零力矩，不会继续用错误状态解 QP。
-
-```bash
-# 真机：需要机器人处于默认站姿、低层控制模式、急停可用（建议先吊装）
-./scripts/pico.sh --plant g1 --net eth0 --hz 250
-```
-
-真机默认 250 Hz：Python 版 WBC 单步 p95 已超过 2 ms，500 Hz 需要 C++/编译型
-WBC，见“已知限制”。`tests/test_deploy.py` 用 mock 低层接口验证了关节顺序、
-固定双脚估计、安全限幅，以及“仿真 state 不含骨盆真值”，不需要真机或
-`unitree_sdk2py`。
+DDS 看门狗检查状态时效、报文和 WBC 结果。检测到故障时，控制器记录原因，已接管时尝试短时发送阻尼，随后退出。WBC 解的默认过期阈值为 30 ms。DDS 状态检查默认 250 Hz，WBC 接管和运行阶段只在收到新解时发送 `LowCmd`。实际发包间隔由日志记录。
 
 ## 结果（`pico_stand`，因果基线）
 

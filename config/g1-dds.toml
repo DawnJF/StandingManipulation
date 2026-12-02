@@ -1,0 +1,23 @@
+# 默认站姿使用 RobotModel.home_qpos。需要自定义时设置 stand_q，单位 rad。
+# 向量顺序：左腿 6 / 右腿 6 / 腰 3 / 左臂 7 / 右臂 7。
+hz = 250
+stand_seconds = 3.0
+stand_timeout = 5.0
+handoff_seconds = 1.0
+stop_seconds = 0.4
+state_timeout = 0.05
+command_timeout = 0.03  # WBC 解过期阈值，单位秒
+sim_command_timeout = 0.05
+wbc_start_timeout = 2.0
+motor_temp_max = 75.0
+joint_margin = 0.02
+torque_rate = 8000.0
+torque_scale = 0.95
+wbc_kd = 0.1
+stop_kd = 2.0
+start_joint_error = 0.35
+ready_joint_error = 0.12
+ready_joint_speed = 0.30
+start_max_tilt_deg = 15.0
+stand_kp = [100,100,100,150,40,40, 100,100,100,150,40,40, 100,80,80, 40,40,40,40,40,40,40, 40,40,40,40,40,40,40]
+stand_kd = [2,2,2,4,2,2, 2,2,2,4,2,2, 3,3,3, 2,2,2,2,2,2,2, 2,2,2,2,2,2,2]

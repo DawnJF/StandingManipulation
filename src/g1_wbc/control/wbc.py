@@ -52,7 +52,7 @@ class WholeBodyWBC:
     运动学/动力学。这样同一份 WBC 可以在仿真和真机上完全一致地运行。
     """
 
-    def __init__(self, robot):
+    def __init__(self, robot, *, knee_guard=False):
         self.r = robot
         self.m = robot.model
         # 控制器私有数据：只用于由 qpos/qvel 计算 M、h、雅可比，不参与仿真步进
@@ -113,6 +113,10 @@ class WholeBodyWBC:
         qdd = np.full(self.nj, config.WBC_QDD_ARM_MAX)
         qdd[:self.n_nonarm] = config.WBC_QDD_LEG_MAX
         self.qdd_joint_max = qdd
+        self._guarded_knees = np.array([
+            i for i, name in enumerate(robot.body_joint_names)
+            if name in ("left_knee_pitch_joint", "right_knee_pitch_joint")
+        ], dtype=int) if knee_guard else np.empty(0, dtype=int)
 
         # 缓存
         self.M = np.zeros((self.nv, self.nv))
@@ -620,21 +624,42 @@ class WholeBodyWBC:
 
         # ---- 求解 ----
         t0 = time.perf_counter()
-        x = self._solve_qp()
-        self.solve_time = time.perf_counter() - t0
+        knee_guard = None
+        x = None
+        knees = self._guarded_knees
+        if knees.size:
+            # Predict q(T) under constant acceleration. The floor preserves some
+            # knee flexion before the mechanical stop and its near-singular pose.
+            horizon = config.DDS_SIM_KNEE_LOOKAHEAD_S
+            floor = np.maximum(config.DDS_SIM_KNEE_MIN_RAD, self.r.body_joint_lo[knees])
+            qdd_min = 2.0 * (floor - qj[knees] - horizon * qdj[knees]) / horizon**2
+            cols_knee = 6 + knees
+            original_lb = self._lb[cols_knee].copy()
+            qdd_min = np.clip(qdd_min, original_lb, 0.9 * self._ub[cols_knee])
+            if np.any(qdd_min > original_lb):
+                try:
+                    self._lb[cols_knee] = qdd_min
+                    x = self._solve_qp()
+                finally:
+                    self._lb[cols_knee] = original_lb
+                knee_guard = dict(qdd_min=qdd_min.tolist(), relaxed=x is None)
+        if x is None:
+            x = self._solve_qp()
 
         if x is None:
             # 兜底：OSQP 对偶问题更鲁棒，仍失败则交给上层回退
             x = solve_qp(self._P, qv, G=self._G, h=self._h_ineq,
                          A=A_eq, b=self._b_eq, lb=self._lb, ub=self._ub,
                          solver="osqp")
-            self.solve_time = time.perf_counter() - t0
+        self.solve_time = time.perf_counter() - t0
 
         if x is None:
             self.last_status = "failed"
-            self.last_info = dict(contact=contact)
+            self.last_info = dict(contact=contact, knee_guard=knee_guard)
             return None
 
+        if knee_guard is not None:
+            knee_guard["qdd_solved"] = x[6 + knees].tolist()
         self.last_status = "solved"
         self.last_info = dict(
             contact=contact,
@@ -647,6 +672,7 @@ class WholeBodyWBC:
             Jcom=Jcom.copy(),
             vcom=vcom.copy(),
             solve_time=self.solve_time,
+            knee_guard=knee_guard,
         )
         return x[i_tau:i_tau + self.nj].copy()
 

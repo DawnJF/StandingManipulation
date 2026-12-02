@@ -21,10 +21,12 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from enum import Enum
+import time
 
 import numpy as np
 
 from . import config
+from .dds import G1_29_MODE, PR_MODE, LoopbackDDS
 
 # 官方 G1 29-DOF 电机顺序（与 `config/g1_eman.yaml` 的 env_joint_names 一致）。
 # 注意：名称是 MuJoCo 侧的名字，与官方 `*_joint` 名字一一对应但拼写不同
@@ -66,7 +68,7 @@ def model_to_hw_index(model_joint_names) -> np.ndarray:
     """模型关节顺序 -> 官方电机顺序的索引映射。
 
     当前 G1 模型顺序与官方一致，返回单位映射；一旦模型顺序变化，
-    这里会直接报错而不是悄悄错位。
+    按名称重排；缺少或重复的关节直接报错。
     """
     names = list(model_joint_names)
     if len(names) != len(G1_JOINT_ORDER):
@@ -91,6 +93,8 @@ class LowState:
     temperature: np.ndarray
     mode_machine: int = 0
     tick: int = 0
+    mode_pr: int = 0
+    wireless_remote: bytes = b""
 
 
 @dataclass
@@ -142,101 +146,210 @@ class UnitreeG1Interface(RobotInterface):
     测试和文档生成都不需要安装官方 SDK。
     """
 
-    def __init__(
-        self,
-        net_interface: str = "",
-        domain_id: int = 0,
-        lowstate_topic: str = "rt/lowstate",
-        lowcmd_topic: str = "rt/lowcmd",
-    ):
+    def __init__(self, net_interface="", domain_id=0,
+                 lowstate_topic="rt/lowstate", lowcmd_topic="rt/lowcmd",
+                 *, loopback=False):
         self.net_interface = net_interface
         self.domain_id = int(domain_id)
         self.lowstate_topic = lowstate_topic
         self.lowcmd_topic = lowcmd_topic
-        self._sub = None
-        self._pub = None
-        self._crc = None
-        self._cmd = None
+        self.loopback = loopback
+        self._dds = None
+        self._sub = self._pub = self._monitor = None
         self._latest = None
-        self._stamp = 0.0
+        self._mode_machine = None
+        self.invalid_reason = None
+        self._other_cmd_time = None
+        self._other_publishers = 0
+        self._command_readers = 0
 
     def connect(self):
-        if self._pub is not None:
+        if self._sub is not None:
             return
-        import time as _time
-
         try:
-            from unitree_sdk2py.core.channel import (
-                ChannelFactoryInitialize,
-                ChannelPublisher,
-                ChannelSubscriber,
-            )
             from unitree_sdk2py.idl.default import unitree_hg_msg_dds__LowCmd_
             from unitree_sdk2py.idl.unitree_hg.msg.dds_ import LowCmd_, LowState_
             from unitree_sdk2py.utils.crc import CRC
         except ImportError as exc:
-            raise RuntimeError(
-                "真机模式需要官方 unitree_sdk2py；请在有 SDK 的机器上运行，"
-                "或先确认 `python -c 'import unitree_sdk2py'` 可用。"
-            ) from exc
+            raise RuntimeError("DDS 需要官方 SDK，请运行 scripts/setup_dds.sh") from exc
 
-        ChannelFactoryInitialize(self.domain_id, self.net_interface)
+        self._cmd_type = LowCmd_
         self._crc = CRC()
         self._cmd = unitree_hg_msg_dds__LowCmd_()
-        for i in range(29):
-            self._cmd.motor_cmd[i].mode = 1
-            self._cmd.motor_cmd[i].q = 0.0
-            self._cmd.motor_cmd[i].dq = 0.0
-            self._cmd.motor_cmd[i].tau = 0.0
-            self._cmd.motor_cmd[i].kp = 0.0
-            self._cmd.motor_cmd[i].kd = 0.0
+        if self.loopback:
+            self._dds = LoopbackDDS(self.domain_id)
+            self._sub = self._dds.reader(self.lowstate_topic, LowState_)
+        else:
+            from unitree_sdk2py.core.channel import ChannelFactoryInitialize, ChannelSubscriber
 
-        self._pub = ChannelPublisher(self.lowcmd_topic, LowCmd_)
-        self._pub.Init()
-        self._sub = ChannelSubscriber(self.lowstate_topic, LowState_)
-        self._sub.Init(self._on_state, 10)
-        self._time = _time
+            ChannelFactoryInitialize(self.domain_id, self.net_interface or None)
+            self._sub = ChannelSubscriber(self.lowstate_topic, LowState_)
+            self._sub.Init(self._on_state, 1)
+
+    def watch_publishers(self):
+        """Observe the command topic before creating our own publisher."""
+        if self.loopback:
+            from cyclonedds.core import Listener
+
+            def on_match(_reader, status):
+                self._other_publishers = status.current_count
+
+            self._monitor = self._dds.reader(
+                self.lowcmd_topic, self._cmd_type, Listener(on_subscription_matched=on_match),
+            )
+        else:
+            from unitree_sdk2py.core.channel import ChannelSubscriber
+
+            self._monitor = ChannelSubscriber(self.lowcmd_topic, self._cmd_type)
+            self._monitor.Init(self._on_other_command, 1)
+
+    def _on_other_command(self, _msg):
+        self._other_cmd_time = time.perf_counter()
+
+    def publisher_busy(self):
+        if self.loopback:
+            return self._other_publishers > 0
+        return (self._other_cmd_time is not None
+                and time.perf_counter() - self._other_cmd_time < 0.5)
+
+    def _accepts_mode(self, mode_machine):
+        if self._mode_machine is not None:
+            return self._mode_machine == mode_machine
+        return mode_machine == G1_29_MODE or (self.loopback and mode_machine == 0)
+
+    @property
+    def pd_only_sim(self):
+        return self.loopback and self._mode_machine == 0
+
+    def open_publisher(self, mode_machine):
+        if self._pub is not None:
+            raise RuntimeError("控制发布者已建立")
+        if not self._accepts_mode(mode_machine):
+            raise RuntimeError(f"不支持 mode_machine={mode_machine}，要求 G1 29-DOF")
+        self._mode_machine = mode_machine
+        self._close_monitor()
+        if self.loopback:
+            from cyclonedds.core import Listener
+
+            def on_match(_writer, status):
+                self._command_readers = status.current_count
+
+            self._pub = self._dds.writer(
+                self.lowcmd_topic, self._cmd_type, Listener(on_publication_matched=on_match),
+            )
+        else:
+            from unitree_sdk2py.core.channel import ChannelPublisher
+
+            self._pub = ChannelPublisher(self.lowcmd_topic, self._cmd_type)
+            self._pub.Init()
+
+    def publisher_matched(self):
+        return self._pub is not None and (
+            not self.loopback or self._command_readers > 0)
 
     def _on_state(self, msg):
-        n = min(len(msg.motor_state), 29)  # 官方报文 35 槽，G1 只用前 29
-        q = np.array([msg.motor_state[i].q for i in range(n)], float)
-        dq = np.array([msg.motor_state[i].dq for i in range(n)], float)
-        tau = np.array([msg.motor_state[i].tau_est for i in range(n)], float)
-        temp = np.array([msg.motor_state[i].temperature[0] for i in range(n)], float)
-        self._latest = LowState(
-            stamp=self._time.perf_counter(),
-            q=q,
-            dq=dq,
-            tau_est=tau,
-            quat=np.asarray(msg.imu_state.quaternion, float).copy(),
-            gyro=np.asarray(msg.imu_state.gyroscope, float).copy(),
-            acc=np.asarray(msg.imu_state.accelerometer, float).copy(),
-            temperature=temp,
-            mode_machine=int(msg.mode_machine),
-            tick=int(msg.tick),
-        )
+        try:
+            if len(msg.motor_state) != 35 or self._crc.Crc(msg) != msg.crc:
+                raise ValueError("lowstate_crc_or_size")
+            motors = msg.motor_state[:29]
+            q = np.array([m.q for m in motors], float)
+            dq = np.array([m.dq for m in motors], float)
+            tau = np.array([m.tau_est for m in motors], float)
+            temp = np.array([max(m.temperature) for m in motors], float)
+            quat = np.array(msg.imu_state.quaternion, float)
+            gyro = np.array(msg.imu_state.gyroscope, float)
+            acc = np.array(msg.imu_state.accelerometer, float)
+            if (not all(np.all(np.isfinite(v)) for v in (q, dq, tau, temp, quat, gyro, acc))
+                    or not 0.9 <= np.linalg.norm(quat) <= 1.1):
+                raise ValueError("lowstate_invalid_values")
+            if not self._accepts_mode(msg.mode_machine) or msg.mode_pr != PR_MODE:
+                raise ValueError(f"lowstate_mode: machine={msg.mode_machine}, pr={msg.mode_pr}")
+            tick = int(msg.tick)
+            if self._latest is not None:
+                delta = (tick - self._latest.tick) & 0xffffffff
+                if delta == 0 or delta >= 0x80000000:
+                    return  # 重复或倒序不能刷新状态的接收时间。
+            self._latest = LowState(
+                stamp=time.perf_counter(), q=q, dq=dq, tau_est=tau,
+                quat=quat / np.linalg.norm(quat), gyro=gyro, acc=acc,
+                temperature=temp, mode_machine=int(msg.mode_machine), tick=tick,
+                mode_pr=int(msg.mode_pr), wireless_remote=bytes(msg.wireless_remote),
+            )
+            if self._mode_machine is None:
+                self.invalid_reason = None
+        except Exception as exc:
+            # 监听阶段允许下一条有效状态恢复，接管后锁存报文错误。
+            self.invalid_reason = str(exc)
 
     def latest(self):
+        if self.loopback and self._sub is not None:
+            from cyclonedds.internal import InvalidSample
+
+            for msg in self._sub.take(1):
+                if not isinstance(msg, InvalidSample):
+                    self._on_state(msg)
         return self._latest
 
+    def _encode_pd_only(self, cmd: LowCmd):
+        # switch_model reads tau but its MuJoCo loop applies only PD terms.
+        # Fold feedforward into the setpoints, so it reaches the actuators once.
+        q, dq, kp, kd = (np.array(value, dtype=float, copy=True)
+                         for value in (cmd.q, cmd.dq, cmd.kp, cmd.kd))
+        ff = np.asarray(cmd.tau)
+        position = (ff != 0) & (kp >= 1.0)
+        q[position] += ff[position] / kp[position]
+        velocity = (ff != 0) & ~position
+        pure_torque = velocity & (kd == 0)
+        if np.any(pure_torque):
+            # Match the requested torque at measured dq with a small damping gain.
+            kd[pure_torque] = config.REAL_KD
+            dq[pure_torque] = self._latest.dq[pure_torque]
+        dq[velocity] += ff[velocity] / kd[velocity]
+        return LowCmd(q, dq, np.zeros_like(ff), kp, kd)
+
     def write(self, cmd: LowCmd):
-        if self._cmd is None:
-            raise RuntimeError("接口未连接，先调用 connect()")
-        for i in range(29):
-            m = self._cmd.motor_cmd[i]
-            m.mode = 1
-            m.q = float(cmd.q[i])
-            m.dq = float(cmd.dq[i])
-            m.tau = float(cmd.tau[i])
-            m.kp = float(cmd.kp[i])
-            m.kd = float(cmd.kd[i])
+        if self._pub is None:
+            raise RuntimeError("尚未接管，不能发送 LowCmd")
+        fields = (cmd.q, cmd.dq, cmd.tau, cmd.kp, cmd.kd)
+        if not all(np.shape(v) == (29,) and np.all(np.isfinite(v)) for v in fields):
+            raise ValueError("LowCmd 必须包含 29 个有限值/字段")
+        if self.pd_only_sim:
+            cmd = self._encode_pd_only(cmd)
+            fields = (cmd.q, cmd.dq, cmd.tau, cmd.kp, cmd.kd)
+        self._cmd.mode_pr = PR_MODE
+        self._cmd.mode_machine = self._mode_machine
+        for i, motor in enumerate(self._cmd.motor_cmd):
+            motor.mode = int(i < 29)
+            if i < 29:
+                motor.q, motor.dq, motor.tau, motor.kp, motor.kd = (
+                    float(values[i]) for values in fields)
+            else:
+                motor.q = motor.dq = motor.tau = motor.kp = motor.kd = 0.0
         self._cmd.crc = self._crc.Crc(self._cmd)
-        self._pub.Write(self._cmd)
+        if self.loopback:
+            if not self.publisher_matched():
+                raise RuntimeError("仿真 LowCmd 订阅者已断开")
+            self._pub.write(self._cmd)
+        elif not self._pub.Write(self._cmd):
+            raise RuntimeError("DDS LowCmd 发送失败")
+
+    def _close_monitor(self):
+        if self._monitor is not None and not self.loopback:
+            self._monitor.Close()
+        self._monitor = None
 
     def close(self):
-        self._sub = None
-        self._pub = None
+        self._close_monitor()
+        for name in ("_sub", "_pub"):
+            endpoint = getattr(self, name)
+            if endpoint is not None and not self.loopback:
+                endpoint.Close()
+            setattr(self, name, None)
+        if self._dds is not None:
+            self._dds.close()
+            self._dds = None
         self._latest = None
+        self._mode_machine = None
 
 
 class SafetyState(Enum):
@@ -267,6 +380,7 @@ class SafetySupervisor:
         self.state = SafetyState.IDLE
         self.reason = ""
         self._tau_prev = None
+        self.limited_joints = 0
 
     def engage(self):
         if self.state in (SafetyState.FAULT, SafetyState.ESTOP):
@@ -305,14 +419,17 @@ class SafetySupervisor:
         注意：`tau_lo/tau_hi` 是力矩上限，`q_lo/q_hi` 是关节位置限位，
         两者不能混用。
         """
-        tau = np.clip(np.asarray(tau, float) * self.limits.tau_scale, tau_lo, tau_hi)
+        requested = np.asarray(tau, float) * self.limits.tau_scale
+        tau = np.clip(requested, tau_lo, tau_hi)
         margin = self.limits.joint_margin_rad
-        out_lo = (low.q < q_lo + margin) & (tau < 0.0)
-        out_hi = (low.q > q_hi - margin) & (tau > 0.0)
-        tau = np.where(out_lo | out_hi, 0.0, tau)
         if self._tau_prev is not None and dt > 0.0:
             step = self.limits.tau_rate_nm_s * dt
             tau = np.clip(tau, self._tau_prev - step, self._tau_prev + step)
+        # 软限位优先于变化率，避免上一拍的力矩把关节继续推向限位。
+        out_lo = (low.q <= q_lo + margin) & (tau < 0.0)
+        out_hi = (low.q >= q_hi - margin) & (tau > 0.0)
+        tau = np.where(out_lo | out_hi, 0.0, tau)
+        self.limited_joints = int(np.count_nonzero(np.abs(tau - requested) > 1e-6))
         self._tau_prev = tau.copy()
         return tau
 

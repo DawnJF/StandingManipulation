@@ -27,10 +27,8 @@ import numpy as np
 
 from . import config
 from .command.streams import CommandFrame, CommandStream
-from .control.controller import WbcController
 from .eval.metrics import compute
-from .pipeline import build_runner, make_posture, make_reference
-from .runner import RealtimeRunner
+from .pipeline import build_runner
 from .scene import Scene
 from .utils import mat_to_quat, quat_to_mat
 
@@ -75,6 +73,7 @@ class PicoReceiver:
         self._count = 0
         self._last_recv = 0.0
         self._client_addr = None
+        self._generation = 0
         self._running = True
         self._thread = threading.Thread(target=self._loop, daemon=True)
 
@@ -101,6 +100,7 @@ class PicoReceiver:
                     break
                 client.settimeout(0.5)
                 buf = b""
+                self._generation += 1
                 self._client_addr = f"{addr[0]}:{addr[1]}"
                 print(f"[PICO] 客户端已连接 {self._client_addr}", flush=True)
             try:
@@ -122,6 +122,10 @@ class PicoReceiver:
                     pass
                 client = None
                 self._client_addr = None
+                with self._lock:
+                    self._snap = None
+        if client is not None:
+            client.close()
 
     def _handle(self, line: bytes):
         text = line.decode("utf-8", "ignore").strip().rstrip(",")
@@ -136,7 +140,11 @@ class PicoReceiver:
             stamp = int(stamp_text)
         except ValueError:
             return
+        if (not np.all(np.isfinite(v)) or np.linalg.norm(v[3:7]) < 1e-6
+                or np.linalg.norm(v[11:15]) < 1e-6):
+            return
         snap = {
+            "generation": self._generation,
             "stamp": stamp,
             "left": (np.array(v[0:3]), np.array(v[3:7])),   # pos, quat(xyzw)
             "right": (np.array(v[8:11]), np.array(v[11:15])),
@@ -390,42 +398,6 @@ def run_follow(args, scene, receiver, basis):
           f"{'摔倒' if m.get('fell') else '站立'}", flush=True)
 
 
-def run_real(args, receiver, basis):
-    """真机：官方 DDS 低层接口 + 同一份因果链路。
-
-    真机实现全部在 `g1_wbc.deploy`，核心仿真路径不导入它。
-    """
-    from .deploy import G1Plant, UnitreeG1Interface
-    from .model import RobotModel
-
-    r = RobotModel(leg_gain_scale=3.0)
-    iface = UnitreeG1Interface(net_interface=args.net,
-                               domain_id=args.domain)
-    plant = G1Plant(r, iface, control_hz=args.hz)
-    plant.reset()
-    teleop = PicoTeleop(r, basis, scale=args.scale,
-                        use_rotation=not args.no_rotation,
-                        hand_fn=plant.hand_poses)
-    state = plant.state()
-    stream = TeleopStream(teleop, receiver, base_z=float(state.base_pos[2]))
-    posture = make_posture(r, state=state, polygon=plant.support_polygon())
-    controller = WbcController(r, state.qpos[r.body_qpos_adr].copy(),
-                               control_every=args.control_every)
-    runner = RealtimeRunner(stream, make_reference(args.bandwidth), posture,
-                            controller, plant, log_every=args.log_every)
-    if not plant.enable():
-        print(f"[G1] 安全层拒绝接管：{plant.safety.reason}", flush=True)
-        return
-    print(f"[G1] 已接管：{args.hz:.0f} Hz，按 Ctrl-C 退出（退出时零力矩）",
-          flush=True)
-    try:
-        runner.run(duration=3600.0, verbose=True, reset_plant=False)
-    finally:
-        plant.estop()
-        plant.close()
-        print("[G1] 已退出并下发零力矩", flush=True)
-
-
 def main():
     ap = argparse.ArgumentParser(description="PICO 手柄实时遥操作 G1（因果）")
     ap.add_argument("--plant", choices=("sim", "g1"), default="sim",
@@ -457,15 +429,16 @@ def main():
             print("真机模式不支持 --monitor（没有 MuJoCo 窗口）。",
                   file=sys.stderr)
             sys.exit(1)
-        receiver = PicoReceiver(port=args.port)
-        receiver.start()
-        try:
-            run_real(args, receiver, _basis(args.yaw))
-        except KeyboardInterrupt:
-            print("\n已中断。", flush=True)
-        finally:
-            receiver.close()
-        return
+        from .deploy.run import main as deploy_main
+
+        argv = ["--target", "g1", "--source", "pico", "--net", args.net,
+                "--domain", str(args.domain), "--hz", str(args.hz),
+                "--bandwidth", str(args.bandwidth), "--control-every", str(args.control_every),
+                "--scale", str(args.scale), "--yaw", str(args.yaw), "--port", str(args.port),
+                "--log-every", str(args.log_every)]
+        if args.no_rotation:
+            argv.append("--no-rotation")
+        raise SystemExit(deploy_main(argv))
 
     if not _ensure_viewer_runtime():
         print("未找到 mjpython（应与 python 在同一目录）。", file=sys.stderr)

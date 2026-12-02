@@ -1,12 +1,12 @@
-"""真机部署路径（与核心仿真链路隔离）。
+"""DDS 运行路径。核心直接仿真仍可单独运行。
 
-- `hardware.py`：官方 `unitree_hg` DDS 收发、低层报文、安全层；
-- `plant.py`：`G1Plant`，实现核心 `Plant` 接口；
-- `pipeline.py`：真机链路组装。
+- `run.py`：仿真与真机的操作入口、DDS 发送和看门狗。
+- `sim.py`：独立 MuJoCo DDS 仿真进程。
+- `worker.py`：使用 `FixedFootEstimator`、参考层和 WBC 的计算子进程。
+- `hardware.py`：官方 `unitree_hg` DDS 报文、关节映射和输出约束。
+- `plant.py`：共用状态估计及单进程 `Plant` 适配。
 
-状态估计（`FixedFootEstimator`）已经上移到核心 `g1_wbc.control.observation`：仿真与
-真机必须用同一份估计代码，控制器才拿不到仿真真值。核心 `g1_wbc.*` 不导入
-本包；只有 `pico_live --plant g1` 在运行时按需导入。真机实现尚未在硬件上验证。
+硬件路径尚未在真机上验证。
 """
 
 from ..control.observation import FixedFootEstimator

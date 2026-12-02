@@ -114,11 +114,10 @@ class RealtimeRunner:
             if viewer is not None and not viewer.is_running():
                 break
             t = step * dt
-            frame = self.stream.update(t)
-            hands = self.reference.step(frame, dt)
-            state = self.plant.state()
-            posture = self.posture.step(frame, hands, state, dt)
-            tau = self.controller.step(t, hands, posture, state)
+            frame, hands, state, posture, tau = control_step(
+                t, dt, self.stream, self.reference, self.posture,
+                self.controller, self.plant.state,
+            )
             solve_time = float(getattr(self.controller, "solve_time", 0.0))
             if solve_time > 0.0:
                 last_solve = solve_time
@@ -222,3 +221,13 @@ class RealtimeRunner:
             log[k] = np.asarray(log[k])
         return RunnerResult(log=log, status=status, steps=steps,
                             wall_time=wall, startup_s=startup_s)
+
+
+def control_step(t, dt, stream, reference, posture_reference, controller, state_fn):
+    """One causal tick shared by the deterministic and DDS runners."""
+    frame = stream.update(t)
+    hands = reference.step(frame, dt)
+    state = state_fn()
+    posture = posture_reference.step(frame, hands, state, dt)
+    tau = controller.step(t, hands, posture, state)
+    return frame, hands, state, posture, tau

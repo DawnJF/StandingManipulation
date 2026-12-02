@@ -201,6 +201,9 @@ WBC_QDD_BASE_LIN_MAX = 30.0
 WBC_QDD_BASE_ANG_MAX = 80.0
 WBC_QDD_LEG_MAX = 200.0
 WBC_QDD_ARM_MAX = 400.0
+# DDS simulation: start braking before the knees straighten under the held torque.
+DDS_SIM_KNEE_MIN_RAD = 0.12
+DDS_SIM_KNEE_LOOKAHEAD_S = 0.10
 WBC_TAU_LIMIT_SCALE = 0.95
 WBC_TAU_FALLBACK = 200.0
 # 关节力矩阻尼会直接吃掉小关节（腕部 5 Nm）的有效力矩，造成明显跟踪滞后；

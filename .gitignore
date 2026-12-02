@@ -9,3 +9,6 @@ build/
 dist/
 *.egg-info/
 .pytest_cache/
+
+# Local DDS command/telemetry logs
+/logs/dds/

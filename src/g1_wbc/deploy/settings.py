@@ -1,0 +1,63 @@
+"""Shared deployment parameters for the DDS controller and simulator."""
+from dataclasses import dataclass, fields
+import math
+from pathlib import Path
+import tomllib
+
+from .config import REAL_CONTROL_HZ
+
+
+@dataclass(frozen=True)
+class DeploySettings:
+    hz: float = REAL_CONTROL_HZ
+    stand_seconds: float = 3.0
+    stand_timeout: float = 5.0
+    handoff_seconds: float = 1.0
+    stop_seconds: float = 0.4
+    state_timeout: float = 0.05
+    command_timeout: float = 0.03
+    sim_command_timeout: float = 0.05
+    wbc_start_timeout: float = 2.0
+    motor_temp_max: float = 75.0
+    joint_margin: float = 0.02
+    torque_rate: float = 8000.0
+    torque_scale: float = 0.95
+    wbc_kd: float = 0.1
+    stop_kd: float = 2.0
+    start_joint_error: float = 0.35
+    ready_joint_error: float = 0.12
+    ready_joint_speed: float = 0.30
+    start_max_tilt_deg: float = 15.0
+    # Values follow BODY_JOINTS: L leg, R leg, waist, L arm, R arm.
+    stand_kp: tuple = (100, 100, 100, 150, 40, 40) * 2 + (100, 80, 80) + (40,) * 14
+    stand_kd: tuple = (2, 2, 2, 4, 2, 2) * 2 + (3, 3, 3) + (2,) * 14
+    stand_q: tuple | None = None  # Default: settled RobotModel posture.
+
+    def __post_init__(self):
+        for item in fields(self):
+            value = getattr(self, item.name)
+            if item.name in ("stand_kp", "stand_kd", "stand_q"):
+                if value is None and item.name == "stand_q":
+                    continue
+                if (not isinstance(value, (list, tuple)) or len(value) != 29
+                        or not all(type(x) in (int, float) and math.isfinite(x)
+                                   for x in value)):
+                    raise ValueError(f"{item.name} 必须提供 29 个有限数")
+                if item.name != "stand_q" and min(value) < 0:
+                    raise ValueError(f"{item.name} 不允许负增益")
+                object.__setattr__(self, item.name, tuple(value))
+            elif type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
+                raise ValueError(f"{item.name} 必须为有限正数")
+        if self.torque_scale > 1 or self.hz > 500 or self.stand_timeout <= self.stand_seconds:
+            raise ValueError("要求 torque_scale≤1、hz≤500 且 stand_timeout>stand_seconds")
+        if self.start_max_tilt_deg >= 90:
+            raise ValueError("真机接管前倾角阈值必须小于 90°")
+
+
+def read_settings(path=None, **overrides):
+    data = {}
+    if path is not None:
+        with Path(path).open("rb") as stream:
+            data = tomllib.load(stream)
+    data.update({key: value for key, value in overrides.items() if value is not None})
+    return DeploySettings(**data)

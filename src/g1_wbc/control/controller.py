@@ -32,9 +32,9 @@ class WbcController(Controller):
     求解失败时回退到重力/偏置补偿，绝不把力矩归零导致软腿。
     """
 
-    def __init__(self, robot, posture_q, control_every=1):
+    def __init__(self, robot, posture_q, control_every=1, *, knee_guard=False):
         self.robot = robot
-        self.wbc = WholeBodyWBC(robot)
+        self.wbc = WholeBodyWBC(robot, knee_guard=knee_guard)
         self.posture = np.asarray(posture_q, float).copy()
         self.control_every = max(1, int(control_every))
         self._tick = 0
