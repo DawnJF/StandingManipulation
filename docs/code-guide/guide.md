@@ -4,6 +4,8 @@
 
 项目要完成的任务是：让 Unitree G1 在双脚支撑的条件下，用手臂、腰和腿共同跟踪双手目标位置与姿态。控制链使用模型、状态估计和全身逆动力学 QP；仓库里的 RL 日志用于评估对比，没有策略训练、奖励函数或训练循环。
 
+使用 DDS 仿真、连接自己的仿真或走网线控制真机时，先看 [DDS 使用指南](dds.md)。下面的直接仿真主循环仍是理解 WBC 的入口。文中 `G1Plant.apply()` 说明对应单进程适配层。DDS 入口由 `DdsSession` 发送命令并监督故障，WBC 子进程通过 `G1Plant.observe()` 更新估计。
+
 ## 先建立功能地图
 
 | 你想理解的功能 | 负责的模块 | 重点读哪里 |
@@ -16,7 +18,7 @@
 | 通过关节与 IMU 推算全身状态 | [control/observation.py](../../src/g1_wbc/control/observation.py) | `FixedFootEstimator`，第 58 行 |
 | 同时考虑跟踪、平衡、接触和力矩约束 | [control/wbc.py](../../src/g1_wbc/control/wbc.py) | `WholeBodyWBC.solve`，第 404 行 |
 | 将计算出的关节力矩交给仿真 | [plant.py](../../src/g1_wbc/plant.py) | `MujocoPlant.apply`，第 208 行 |
-| 用同一套核心逻辑连接 G1 低层接口 | [deploy/plant.py](../../src/g1_wbc/deploy/plant.py) | `G1Plant.apply`，第 141 行 |
+| 用同一套核心逻辑连接 G1 低层接口 | [deploy/plant.py](../../src/g1_wbc/deploy/plant.py) | `G1Plant.apply`，第 158 行 |
 | 统计追踪误差、姿态晃动与失败情况 | [eval/metrics.py](../../src/g1_wbc/eval/metrics.py) | `compute`，第 155 行 |
 
 这里的“双手 6-DOF”指每只手有三个位置自由度和三个姿态自由度。身体控制输出是 29 维关节力矩；模型还带有手指，但当前主链路没有逐根手指的跟踪任务，仿真通过固定 `finger_ctrl` 保持手形。

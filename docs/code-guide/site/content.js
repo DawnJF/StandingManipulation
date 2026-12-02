@@ -164,7 +164,7 @@ window.GUIDE_CONTENT = {
     },
     {
       id: "pico_live", title: "实时遥操作：让手柄成为指令源", layer: "入口",
-      path: "src/g1_wbc/pico_live.py", line: 253,
+      path: "src/g1_wbc/pico_live.py", line: 261,
       summary: "接收 PICO TCP 快照，完成接管映射，再包装为 CommandStream。",
       input: "PICO TCP 手柄位姿、按键和本地接收时间",
       output: "TeleopStream；通过 --plant 选择仿真或 G1Plant",
@@ -172,7 +172,7 @@ window.GUIDE_CONTENT = {
         "PicoReceiver 在线程中接收数据；PicoTeleop 处理坐标基变换、位置比例、相对姿态以及接管锚点。A 键上升沿切换接管和释放。",
         "接管时记录手柄与机器人手部的对应锚点，以后按相对变化生成目标。数据超过 0.5 秒未更新时暂停目标更新，保持已有目标。",
         "TeleopStream.update(t) 把最新目标包装为 CommandFrame，时间戳写入当前控制查询时刻 t。它是无限时长流，finished 始终为 false。",
-        "run_follow() 使用仿真 Plant；run_real() 才按需导入 deploy。--monitor 用于观察输入映射，不能把它和闭环跟踪模式混为一谈。"
+        "run_follow() 使用仿真 Plant，真机选项则进入 DDS 接管流程。--monitor 用于观察输入映射，不能把它和闭环跟踪模式混为一谈。"
       ],
       pitfall: "此流的 frame.t 是控制查询时间，不能用 t − frame.t 衡量网络延迟；网络新鲜度检查使用 recv_t。",
       readNext: ["streams", "deploy_plant", "hardware"]
@@ -194,14 +194,14 @@ window.GUIDE_CONTENT = {
     },
     {
       id: "hardware", title: "硬件边界：报文、关节映射与输出保护", layer: "部署",
-      path: "src/g1_wbc/deploy/hardware.py", line: 258,
+      path: "src/g1_wbc/deploy/hardware.py", line: 142,
       summary: "封装 Unitree DDS 低层读写，并实现安全模式与力矩过滤。",
       input: "LowState、当前时间、力矩与关节边界",
       output: "LowCmd 与 IDLE / ENGAGED / FAULT / ESTOP 状态",
       detail: [
         "RobotInterface 定义 connect、latest、write、close。UnitreeG1Interface 把 SDK 报文转换为本项目的 LowState 和 LowCmd，使 G1Plant 不必处理每个 SDK 字段。",
         "SafetySupervisor.check() 检查无状态、LowState 超时和电机温度；异常写入 FAULT，ESTOP 拒绝继续通过。engage() 对 FAULT 或 ESTOP 返回 false。",
-        "filter() 依次缩放并裁剪力矩、在关节软限位附近压掉继续向外的力矩、再限制相邻控制拍的力矩变化。关节角限位与力矩上限是两种不同单位的边界。",
+        "filter() 先裁剪力矩并限制相邻控制拍的变化，再去掉软限位附近继续向外的力矩。关节角限位与力矩上限是两种不同单位的边界。",
         "部署测试使用 mock 接口核对映射和保护行为；这些测试不等于已经在真实机器人上完成闭环验证。"
       ],
       pitfall: "该安全层保护输出路径，不负责起立、自动接管或规划安全落脚；不能把接口实现等同于完整真机操作流程。",
