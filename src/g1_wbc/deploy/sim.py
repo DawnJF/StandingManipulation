@@ -1,6 +1,8 @@
 """MuJoCo DDS plant. It only subscribes/publishes on the sim topic namespace."""
 import argparse
 from contextlib import nullcontext
+import os
+import sys
 import time
 
 import mujoco
@@ -65,6 +67,11 @@ def simulate(profile, settings, viewer_enabled=True):
         tick = 0
         dt = plant.dt
         if viewer_enabled:
+            if sys.platform == "darwin" and "MJPYTHON_BIN" not in os.environ:
+                raise RuntimeError(
+                    "macOS 的 MuJoCo 被动查看器必须用 mjpython 启动："
+                    "mjpython -m g1_wbc.deploy.sim --net lo --domain 0"
+                    "（或加 --headless 不开窗口）")
             from mujoco import viewer
 
             window = viewer.launch_passive(model, data)
@@ -90,8 +97,11 @@ def simulate(profile, settings, viewer_enabled=True):
                 for i, motor in enumerate(state.motor_state[:29]):
                     motor.q, motor.dq = float(q[i]), float(dq[i])
                     motor.tau_est = float(data.actuator_force[act[i]])
-                state.crc = crc.Crc(state)
-                writer.write(state)
+                # 物理仍按 500 Hz 步进，状态按 250 Hz 发布：控制侧只读 250 Hz，
+                # 减半 DDS 报文与接收线程的 GIL 抢占，避免主循环百毫秒级抖动。
+                if tick % 2 == 0:
+                    state.crc = crc.Crc(state)
+                    writer.write(state)
                 if started:
                     if command is not None and now - command_time <= settings.sim_command_timeout:
                         (goal, goal_vel, ff, kp, kd), enabled = command[0].T, command[1]
@@ -105,7 +115,8 @@ def simulate(profile, settings, viewer_enabled=True):
                         mode = new_mode
                     data.ctrl[act] = np.clip(tau, *model.actuator_forcerange[act].T)
                     plant.step()
-                if gui is not None and tick % 10 == 0:
+                # 查看器渲染会阻塞仿真线程：30 Hz 足够看懂动作，又不会把 500 Hz 物理拖垮。
+                if gui is not None and tick % 17 == 0:
                     gui.sync()
                 tick = (tick + 1) & 0xffffffff
                 deadline = wait_tick(deadline, dt)

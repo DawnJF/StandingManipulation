@@ -53,8 +53,8 @@
   "controller": {
     "qp_failures": 0,
     "qp_solved_steps": 45150,
-    "solve_time_mean_ms": 2.9558576688227776,
-    "solve_time_p95_ms": 3.386029193643478
+    "solve_time_mean_ms": 2.8300217158273138,
+    "solve_time_p95_ms": 3.213374991901219
   },
   "latency": {
     "cmd_age_mean_ms": 9.000000000001762,
@@ -79,8 +79,43 @@
     "startup_s": 2.6,
     "action_duration_s": 87.7,
     "run_duration_s": 90.3,
-    "wall_time_s": 185.44562029099325,
-    "realtime_factor": 0.48693519889175674,
+    "wall_time_s": 174.80593595898245,
+    "realtime_factor": 0.5165728469380385,
     "drive_markers": false
+  },
+  "rl": {
+    "source": "/Users/majianfei/Projects/StandingManipulation/data/rl/bodylog_data_2026-11-26_16-12-24.log",
+    "frames": 3060,
+    "duration_s": 87.7,
+    "subwindow_s": 30.75,
+    "head_body_pp_mm": {
+      "full": {
+        "x": 226.97643626032428,
+        "y": 180.22434124857773,
+        "z": 54.88325944777972
+      },
+      "sub": {
+        "x": 212.9793306750446,
+        "y": 180.22434124857773,
+        "z": 49.313949484176945
+      }
+    },
+    "head_pitch_pp_deg": {
+      "full": 36.13715280122865,
+      "sub": 33.73831474721068
+    },
+    "hand_body_rmse_mm": {
+      "strict": 232.26438994021322,
+      "calibrated": 218.77740622300388,
+      "palm_target": 266.003902175011,
+      "strict_sub": 259.0554281642004,
+      "calibrated_sub": 236.8595791621285
+    },
+    "hand_rot_err_deg": 54.47705103494635,
+    "smoothness": {
+      "joint_acc_rms_31_75hz": 7.694761551256837,
+      "joint_acc_rms_31_75hz_sub": 9.72046166162591,
+      "palm_acc_rms_31_75hz": 11.410956576855124
+    }
   }
 }

@@ -8,6 +8,15 @@ G1_29_MODE = 5
 PR_MODE = 0
 
 
+def loopback_name():
+    """环回网卡名：Linux 是 lo，macOS 是 lo0。"""
+    names = {name for _, name in socket.if_nameindex()}
+    for candidate in ("lo", "lo0"):
+        if candidate in names:
+            return candidate
+    return "lo"
+
+
 @dataclass(frozen=True)
 class DdsProfile:
     target: str
@@ -19,10 +28,12 @@ class DdsProfile:
             raise ValueError("目标必须是 sim 或 g1")
         if not 0 <= self.domain <= 232:
             raise ValueError("DDS domain 必须为 0–232")
+        if self.net == "lo":
+            object.__setattr__(self, "net", loopback_name())
         if self.net not in {name for _, name in socket.if_nameindex()}:
             raise ValueError(f"找不到网卡 {self.net!r}")
-        if (self.net == "lo") != (self.target == "sim"):
-            raise ValueError("仿真只绑定 lo，真机须指定连接机器人网线的网卡")
+        if (self.net == loopback_name()) != (self.target == "sim"):
+            raise ValueError("仿真只绑定环回网卡，真机须指定连接机器人网线的网卡")
 
     @property
     def prefix(self):
@@ -44,8 +55,8 @@ class LoopbackDDS:
         from cyclonedds.domain import Domain, DomainParticipant
         from cyclonedds.qos import Policy, Qos
 
-        xml = """<CycloneDDS><Domain Id="any">
-          <General><Interfaces><NetworkInterface name="lo"/></Interfaces>
+        xml = f"""<CycloneDDS><Domain Id="any">
+          <General><Interfaces><NetworkInterface name="{loopback_name()}"/></Interfaces>
             <AllowMulticast>false</AllowMulticast></General>
           <Discovery><ParticipantIndex>auto</ParticipantIndex>
             <Peers><Peer Address="127.0.0.1"/></Peers></Discovery>

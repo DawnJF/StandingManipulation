@@ -22,28 +22,32 @@ class DeploySettings:
     joint_margin: float = 0.02
     torque_rate: float = 8000.0
     torque_scale: float = 0.95
-    wbc_kd: float = 0.1
+    # WBC 阶段各关节执行器阻尼（Nm·s/rad）：腿腰 2.0 抑制 250 Hz 下的深蹲振荡，
+    # 手臂 0.5 抑制肩部越过限位的瞬时过冲；再大就会明显吃掉腕部力矩。
+    wbc_kd: tuple = (2.0,) * 15 + (0.5,) * 14
     stop_kd: float = 2.0
     start_joint_error: float = 0.35
     ready_joint_error: float = 0.12
     ready_joint_speed: float = 0.30
     start_max_tilt_deg: float = 15.0
     # Values follow BODY_JOINTS: L leg, R leg, waist, L arm, R arm.
-    stand_kp: tuple = (100, 100, 100, 150, 40, 40) * 2 + (100, 80, 80) + (40,) * 14
-    stand_kd: tuple = (2, 2, 2, 4, 2, 2) * 2 + (3, 3, 3) + (2,) * 14
+    # 腿/腰增益按纯力矩保持整定：原值 (100/150/40) 下 CoM 会随踝关节下垂缓慢
+    # 前移，约 2 s 越过脚尖。×4 后 8 s 仍稳定（CoM 裕度约 62 mm）。
+    stand_kp: tuple = (400, 400, 400, 600, 160, 160) * 2 + (400, 320, 320) + (40,) * 14
+    stand_kd: tuple = (8, 8, 8, 16, 8, 8) * 2 + (12, 12, 12) + (2,) * 14
     stand_q: tuple | None = None  # Default: settled RobotModel posture.
 
     def __post_init__(self):
         for item in fields(self):
             value = getattr(self, item.name)
-            if item.name in ("stand_kp", "stand_kd", "stand_q"):
+            if item.name in ("stand_kp", "stand_kd", "wbc_kd", "stand_q"):
                 if value is None and item.name == "stand_q":
                     continue
                 if (not isinstance(value, (list, tuple)) or len(value) != 29
                         or not all(type(x) in (int, float) and math.isfinite(x)
                                    for x in value)):
                     raise ValueError(f"{item.name} 必须提供 29 个有限数")
-                if item.name != "stand_q" and min(value) < 0:
+                if item.name in ("stand_kp", "stand_kd", "wbc_kd") and min(value) < 0:
                     raise ValueError(f"{item.name} 不允许负增益")
                 object.__setattr__(self, item.name, tuple(value))
             elif type(value) not in (int, float) or not math.isfinite(value) or value <= 0:

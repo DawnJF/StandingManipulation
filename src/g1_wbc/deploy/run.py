@@ -104,6 +104,7 @@ class DdsSession:
             raise ValueError("准备站姿超出关节软限位")
         self.kp = np.asarray(settings.stand_kp)[order]
         self.kd = np.asarray(settings.stand_kd)[order]
+        self.wbc_kd = np.asarray(settings.wbc_kd)[order]
         self.stand_ff = robot.data.actuator_force[robot.body_act_ids[order]].copy()
         self.safety = SafetySupervisor(SafetyLimits(
             tau_scale=1.0, state_timeout_s=settings.state_timeout, temp_max_c=settings.motor_temp_max,
@@ -123,6 +124,8 @@ class DdsSession:
         self.last_write = None
         self.last_command = None
         self.lowcmd_period_ms = None
+        self.last_tick_at = None
+        self.tick_period = 0.0
         self.dt = 1.0 / settings.hz
 
     def transition(self, stage, reason=""):
@@ -225,6 +228,8 @@ class DdsSession:
         low = self.iface.latest()
         self.low = low
         now = time.perf_counter()
+        self.tick_period = 0.0 if self.last_tick_at is None else now - self.last_tick_at
+        self.last_tick_at = now
         events = self.events(low, keys)
         if "quit" in events or "stop" in events:
             self.transition(Stage.STOP, "操作员停止")
@@ -248,7 +253,8 @@ class DdsSession:
         if self.stage is Stage.PREPARE:
             weight = ease(elapsed / self.settings.stand_seconds)
             stand_q = self.start_q + weight * (self.stand - self.start_q)
-            stand_ff = weight * stand_ff
+            # 重力前馈不跟随位置插值缓起：它补偿的是站立姿态的重力，起步瞬间
+            # 缺这一项会让膝关节立即下沉、CoM 越过脚尖后持续前倾。
             near = (np.max(np.abs(low.q - self.stand)) <= self.settings.ready_joint_error
                     and np.max(np.abs(low.dq)) <= self.settings.ready_joint_speed)
             if weight >= 1.0 and near:
@@ -302,19 +308,28 @@ class DdsSession:
         if alpha > 0:
             tau = tau + alpha * self.solution.tau[self.order]
         cmd = LowCmd(stand_q, np.zeros(29), tau, (1.0 - alpha) * self.kp,
-                     (1.0 - alpha) * self.kd + alpha * self.settings.wbc_kd)
+                     (1.0 - alpha) * self.kd + alpha * self.wbc_kd)
         self.write(self.limit(cmd, low, now))
         return low
 
     def solution_expired(self, now):
         if self.solution is None:
             return "等待 WBC 解"
+        if self.tick_period > self.settings.command_timeout:
+            # 主循环自身被调度卡住时，这一拍也没发出任何命令（机器人保持上一拍），
+            # 解变旧不能归因于 WBC；下一拍重新判定，避免把宿主抖动误判成控制故障。
+            print(f"[DDS] 主循环抖动 {self.tick_period * 1000:.0f} ms", file=sys.stderr)
+            return None
         age = now - self.solution.created
         input_age = now - self.solution.state_stamp
         if age > self.settings.command_timeout:
-            return f"WBC 解已过期（{age * 1000:.1f} ms）"
+            return (f"WBC 求解进程 {age * 1000:.0f} ms 未出新解"
+                    f"（阈值 {self.settings.command_timeout * 1000:.0f} ms）；"
+                    "宿主机负载过高时会出现，GUI 查看器渲染会抢占 CPU，"
+                    "全量验证请用 --headless；停止发命令后仿真将转入阻尼，机器人会塌下")
         if input_age > self.settings.state_timeout:
-            return f"WBC 解所用状态已过期（{input_age * 1000:.1f} ms）"
+            return (f"WBC 解所用状态已过期（{input_age * 1000:.1f} ms）；"
+                    "仿真侧发布中断或 DDS 链路卡顿")
         return None
 
     def close(self):
