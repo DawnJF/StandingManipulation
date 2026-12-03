@@ -29,6 +29,7 @@ class Sources:
     scale: float = 1.0
     yaw: float = 0.0
     use_rotation: bool = True
+    recording_speed: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -83,9 +84,10 @@ def pose_frame(plant, state):
 class DeploymentStream:
     """Hold one target, or advance the active source once the handoff is complete."""
 
-    def __init__(self, initial, recording=None, teleop=None, receiver=None):
+    def __init__(self, initial, recording=None, teleop=None, receiver=None, *, recording_speed=1.0):
         self.frame = initial
         self.recording = recording
+        self.recording_speed = recording_speed
         self.teleop = teleop
         self.receiver = receiver
         self.enabled = False
@@ -99,11 +101,11 @@ class DeploymentStream:
             return replace(self.frame, t=t)
         if self._start is None:
             self._start = t
-        elapsed = t - self._start
         if self.recording is not None:
-            if elapsed >= self.recording.duration:
+            recording_t = (t - self._start) * self.recording_speed
+            if recording_t >= self.recording.duration:
                 self.hold = True
-            self.frame = self.recording.update(min(elapsed, self.recording.duration))
+            self.frame = self.recording.update(min(recording_t, self.recording.duration))
         elif self.teleop is not None:
             snap = self.receiver.latest()
             if snap is None or snap["generation"] != self._generation:
@@ -138,6 +140,11 @@ def solve_in_worker(inbox, outbox, ready, stop, settings, source, *, knee_guard=
     try:
         if source.kind == "recording":
             recording = PicoJsonStream(source.recording, PicoRetarget.from_robot(robot))
+            speed = source.recording_speed
+            print(f"[DDS] 录制 {recording.path.name} · {speed:g}× · "
+                  f"有效帧率 {recording.fps * speed:g} Hz · "
+                  f"起步 {config.CAUSAL_APPROACH_S / speed:g} s + "
+                  f"停留 {config.CAUSAL_HOLD_S / speed:g} s", flush=True)
         elif source.kind == "pico":
             receiver = PicoReceiver(host=source.pico_host, port=source.port)
             receiver.start()
@@ -163,7 +170,8 @@ def solve_in_worker(inbox, outbox, ready, stop, settings, source, *, knee_guard=
                     frame.right_quat, frame.base_z,
                     approach_s=config.CAUSAL_APPROACH_S, hold_s=config.CAUSAL_HOLD_S,
                 )
-                stream = DeploymentStream(frame, approach, teleop, receiver)
+                stream = DeploymentStream(frame, approach, teleop, receiver,
+                                          recording_speed=source.recording_speed)
                 posture = make_posture(robot, state=state, polygon=plant.support_polygon())
                 posture.reset(state)
                 reference.reset(plant.hand_poses())

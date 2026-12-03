@@ -178,6 +178,10 @@ class StartupApproach(CommandStream):
         first = self._first_frame()
         t = float(t)
         if t >= self.offset_s:
+            # Use the source's exact endpoint so subtracting the offset cannot
+            # round the final query below the last recorded frame.
+            if t >= self.duration:
+                return self.stream.update(self.stream.duration)
             return self.stream.update(t - self.offset_s)
 
         if t < self.approach_s and self.approach_s > 0.0:

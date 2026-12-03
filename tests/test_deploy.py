@@ -2,10 +2,11 @@
 
 import time
 import unittest
+from unittest.mock import Mock, patch
 
 import numpy as np
 
-from g1_wbc.command.streams import ArrayStream
+from g1_wbc.command.streams import ArrayStream, CommandFrame, StartupApproach
 from g1_wbc.control.controller import WbcController
 from g1_wbc.deploy.hardware import (
     G1_JOINT_ORDER,
@@ -214,6 +215,33 @@ class HardwareTest(unittest.TestCase):
         self.assertGreater(np.max(np.abs(res.log["tau"])), 0.0)
 
 
+class RecordingSpeedTest(unittest.TestCase):
+    def test_slow_playback_scales_both_approach_and_recording(self):
+        from g1_wbc.deploy.worker import DeploymentStream
+
+        origin = np.zeros(3)
+        quat = np.array([1.0, 0.0, 0.0, 0.0])
+        initial = CommandFrame(0.0, origin, quat, origin, quat, base_z=0.8)
+        positions = np.array([[1.0, 0.0, 0.0], [2.0, 0.0, 0.0], [3.0, 0.0, 0.0]])
+        rotations = np.tile(quat, (3, 1))
+        recording = ArrayStream([0.0, 1.0, 2.0], positions, rotations, positions, rotations)
+        approach = StartupApproach(recording, origin, quat, origin, quat, 0.8,
+                                   approach_s=2.0, hold_s=0.6)
+        stream = DeploymentStream(initial, approach, recording_speed=0.2)
+        np.testing.assert_array_equal(stream.update(1.0).left_pos, origin)
+        stream.enabled = True
+        stream.update(2.0)
+        np.testing.assert_allclose(stream.update(7.0).left_pos, [0.5, 0.0, 0.0])
+        self.assertEqual(stream.update(14.0).seq, -1)
+        self.assertEqual(stream.update(15.1).seq, 0)
+        self.assertEqual(stream.update(19.9).seq, 0)
+        self.assertEqual(stream.update(20.1).seq, 1)
+        self.assertEqual(stream.update(25.1).seq, 2)
+        self.assertTrue(stream.hold)
+        self.assertEqual(stream.update(26.0).t, 26.0)
+        self.assertEqual(stream.frame.seq, 2)
+
+
 class ServoDefaultsTest(unittest.TestCase):
     """位置输出默认值：kd 必须等于 WBC 假设的阻尼，lead 必须是半拍。"""
 
@@ -221,19 +249,76 @@ class ServoDefaultsTest(unittest.TestCase):
     def setUpClass(cls):
         cls.robot = RobotModel(leg_gain_scale=3.0)
 
-    def test_fold_uses_wbc_damping_and_half_tick_lead(self):
+    def _session(self, **settings_overrides):
         from g1_wbc.deploy.dds import DdsProfile
         from g1_wbc.deploy.run import DdsSession
         from g1_wbc.deploy.settings import read_settings
         from g1_wbc.deploy.worker import Sources
 
-        settings = read_settings(servo="fold")
-        self.assertEqual(settings.servo_kd, "fixed")
-        session = DdsSession(DdsProfile("sim", "lo", 0), settings, self.robot,
-                             None, None, None, Sources("hold"))
-        np.testing.assert_allclose(session.servo_hw.lead_s, 0.5 / settings.hz)
+        with patch("g1_wbc.deploy.dds.socket.if_nameindex", return_value=[(1, "lo")]):
+            profile = DdsProfile("sim", "lo", 0)
+        return DdsSession(profile, read_settings(servo="lead", **settings_overrides), self.robot,
+                          None, None, Mock(), Sources("hold"))
+
+    def test_fold_uses_wbc_damping_and_half_tick_lead(self):
+        session = self._session()
+        self.assertEqual(session.settings.servo_kd, "fixed")
+        np.testing.assert_allclose(session.servo.lead_s, 0.5 / session.settings.hz)
         np.testing.assert_allclose(
-            session.servo_hw.kd, np.asarray(settings.wbc_kd)[session.order])
+            session.servo.kd, np.asarray(session.settings.wbc_kd)[session.order])
+
+    def test_prepare_sends_stand_gains_in_position_mode(self):
+        from g1_wbc.deploy.run import Stage
+
+        session = self._session()
+        low = _low_from_robot(self.robot)
+        session.iface = MockInterface(low)
+        session.iface.invalid_reason = None
+        session.stage = Stage.PREPARE
+        session.start_q = low.q.copy()
+        session.tick(set())
+        cmd = session.iface.written[-1]
+        np.testing.assert_array_equal(cmd.tau, np.zeros(29))
+        np.testing.assert_array_equal(cmd.kp, session.kp)
+        np.testing.assert_array_equal(cmd.kd, session.kd)
+
+    def test_default_servo_uses_calculated_gains_even_with_manual_values(self):
+        baseline = self._session()
+        session = self._session(manual_servo_kp=[100.0] * 29, manual_servo_kd=[3.0] * 29)
+        np.testing.assert_array_equal(session.servo.kp, baseline.servo.kp)
+        np.testing.assert_array_equal(session.servo.kd, baseline.servo.kd)
+
+    def test_manual_servo_gains_reach_dds_commands(self):
+        kp = np.linspace(100.0, 240.0, 29)
+        kd = np.linspace(0.0, 2.8, 29)
+        session = self._session(manual_servo_gains=True, manual_servo_kp=kp.tolist(),
+                                manual_servo_kd=kd.tolist(), servo_kd_scale=2.0)
+        low = _low_from_robot(self.robot)
+        cmd = LowCmd.zeros()
+        for alpha in (0.0, 0.5, 1.0):
+            with self.subTest(alpha=alpha):
+                folded = session.fold(cmd, low, alpha)
+                np.testing.assert_allclose(folded.kp, (1.0 - alpha) * session.kp + alpha * kp[session.order])
+                np.testing.assert_allclose(folded.kd, (1.0 - alpha) * session.kd + alpha * kd[session.order])
+
+    def test_timeout_reports_recent_loop_gap_shorter_than_timeout(self):
+        from g1_wbc.deploy.run import Stage
+        from g1_wbc.deploy.worker import Solution
+
+        session = self._session()
+        session.iface = MockInterface(_low_from_robot(self.robot))
+        session.iface.invalid_reason = None
+        session.stage = Stage.ACTIVE
+        now = time.perf_counter()
+        session.last_tick_at = now - 0.0248
+        session.solution = Solution(np.zeros(29), now - 0.05, now - 0.031, 0.0063, 0, {})
+        with (patch("g1_wbc.deploy.run.put_latest"),
+              patch("g1_wbc.deploy.run.take_latest", return_value=None),
+              patch("g1_wbc.deploy.run.time.perf_counter", side_effect=[now, now])):
+            # The module's time object is shared with MockInterface.latest().
+            session.iface.latest = Mock(return_value=session.iface.low)
+            with self.assertRaisesRegex(RuntimeError, "近期主循环曾间隔 24.8 ms"):
+                session.tick(set())
 
     def test_fold_offset_stays_within_torque_budget(self):
         from g1_wbc.control.servo import for_robot

@@ -15,7 +15,7 @@ import time
 
 import numpy as np
 
-from ..control.servo import for_robot
+from ..control.servo import Servo, for_robot
 from ..model import RobotModel
 from ..utils import quat_to_mat
 from .dds import DdsProfile, wait_tick
@@ -111,14 +111,16 @@ class DdsSession:
         if settings.servo != "torque":
             # 半拍 lead：位置目标保持一拍，误差力矩从 0 长到 -kp*T*dq，均值
             # -kp*T/2*dq；补偿 T/2 刚好抵消，整拍会过补偿成负阻尼。
-            gains = for_robot(robot, mode=settings.servo, lead_s=0.5 / settings.hz,
-                              offset_rad=settings.servo_offset,
-                              kd=settings.servo_kd, kd_scale=settings.servo_kd_scale)
-            self.servo = gains
-            # 主循环拿到的是硬件顺序，另存一份同样参数的硬件顺序伺服，避免两套公式。
-            self.servo_hw = replace(gains, kp=gains.kp[order], kd=gains.kd[order])
-            self.servo_kp = gains.kp[order]
-            self.servo_kd = gains.kd[order]
+            lead_s = 0.5 / settings.hz
+            if settings.manual_servo_gains:
+                self.servo = Servo(kp=np.asarray(settings.manual_servo_kp)[order],
+                                   kd=np.asarray(settings.manual_servo_kd)[order],
+                                   mode=settings.servo, lead_s=lead_s)
+            else:
+                gains = for_robot(robot, mode=settings.servo, lead_s=lead_s,
+                                  offset_rad=settings.servo_offset, kd=settings.servo_kd,
+                                  kd_scale=settings.servo_kd_scale)
+                self.servo = replace(gains, kp=gains.kp[order], kd=gains.kd[order])
         self.stand_ff = robot.data.actuator_force[robot.body_act_ids[order]].copy()
         self.safety = SafetySupervisor(SafetyLimits(
             tau_scale=1.0, state_timeout_s=settings.state_timeout, temp_max_c=settings.motor_temp_max,
@@ -177,10 +179,19 @@ class DdsSession:
                     f"q={low.q[joint]:+.3f} rad, dq={low.dq[joint]:+.3f} rad/s, "
                     f"range=[{self.lo[joint]:+.3f}, {self.hi[joint]:+.3f}] rad, "
                     f"excess={beyond[joint]:.3f} rad")
-        if (starting and self.profile.target == "g1"
-                and (np.max(np.abs(low.q - self.stand)) > self.settings.start_joint_error
-                     or np.max(np.abs(low.dq)) > self.settings.ready_joint_speed)):
-            return "姿态或关节速度不适合准备站姿"
+        if starting and self.profile.target == "g1":
+            errors = np.abs(low.q - self.stand)
+            joint = int(np.argmax(errors))
+            angle_limit = self.settings.start_joint_error
+            if angle_limit > 0 and errors[joint] > angle_limit:
+                return (f"关节角偏离准备站姿 · {self.joint_names[joint]} "
+                        f"偏差 {errors[joint]:.3f} rad（阈值 {angle_limit:.3f}）")
+            speeds = np.abs(low.dq)
+            joint = int(np.argmax(speeds))
+            speed_limit = self.settings.ready_joint_speed
+            if speeds[joint] > speed_limit:
+                return (f"关节速度过高 · {self.joint_names[joint]} "
+                        f"{speeds[joint]:.3f} rad/s（阈值 {speed_limit:.3f}）")
         return None
 
     def prepare(self, low, now):
@@ -240,12 +251,20 @@ class DdsSession:
         return LowCmd(cmd.q, cmd.dq, np.where(limited, torque, cmd.tau),
                       np.where(limited, 0.0, cmd.kp), np.where(limited, 0.0, cmd.kd))
 
-    def fold(self, cmd, low):
+    def fold(self, cmd, low, alpha):
         """纯位置输出：把（已限幅的）净力矩折进位置目标，tau 置零。"""
         net = cmd.tau + cmd.kp * (cmd.q - low.q) + cmd.kd * (cmd.dq - low.dq)
-        q_des = self.servo_hw.target(net, low.q, low.dq)
+        servo = self.servo
+        if alpha < 1.0:
+            # Preserve the standing PD gains and fade in WBC gains and lead during handoff.
+            # If a standing kp is zero, use the WBC kp to encode torque on that joint.
+            stand_kp = np.where(self.kp > 0.0, self.kp, servo.kp)
+            servo = replace(servo, kp=(1.0 - alpha) * stand_kp + alpha * servo.kp,
+                            kd=(1.0 - alpha) * self.kd + alpha * servo.kd,
+                            lead_s=alpha * servo.lead_s)
+        q_des = servo.target(net, low.q, low.dq)
         return LowCmd(np.clip(q_des, self.lo, self.hi), np.zeros(29),
-                      np.zeros(29), self.servo_kp, self.servo_kd)
+                      np.zeros(29), servo.kp, servo.kd)
 
     def tick(self, keys):
         low = self.iface.latest()
@@ -253,7 +272,9 @@ class DdsSession:
         now = time.perf_counter()
         self.tick_period = 0.0 if self.last_tick_at is None else now - self.last_tick_at
         self.last_tick_at = now
-        if self.tick_period > self.settings.command_timeout:
+        # A missed series of ticks can starve the worker before the watchdog
+        # expires, even if the gap itself is shorter than command_timeout.
+        if self.tick_period >= 3.0 * self.dt:
             self.last_stall_at = now
             self.last_stall_ms = self.tick_period * 1000.0
         events = self.events(low, keys)
@@ -281,8 +302,10 @@ class DdsSession:
             stand_q = self.start_q + weight * (self.stand - self.start_q)
             # 重力前馈不跟随位置插值缓起：它补偿的是站立姿态的重力，起步瞬间
             # 缺这一项会让膝关节立即下沉、CoM 越过脚尖后持续前倾。
-            near = (np.max(np.abs(low.q - self.stand)) <= self.settings.ready_joint_error
-                    and np.max(np.abs(low.dq)) <= self.settings.ready_joint_speed)
+            errors = np.abs(low.q - self.stand)
+            speeds = np.abs(low.dq)
+            near = (np.max(errors) <= self.settings.ready_joint_error
+                    and np.max(speeds) <= self.settings.ready_joint_speed)
             if weight >= 1.0 and near:
                 self.stable_since = now if self.stable_since is None else self.stable_since
                 if now - self.stable_since >= 0.25:
@@ -290,7 +313,13 @@ class DdsSession:
             else:
                 self.stable_since = None
             if self.stage is Stage.PREPARE and elapsed > self.settings.stand_timeout:
-                raise RuntimeError("准备站姿超时")
+                worst_q, worst_dq = int(np.argmax(errors)), int(np.argmax(speeds))
+                raise RuntimeError(
+                    f"准备站姿超时 · 最大角度误差 {self.joint_names[worst_q]} "
+                    f"{errors[worst_q]:.3f} rad（阈值 {self.settings.ready_joint_error:.3f}） · "
+                    f"最大速度 {self.joint_names[worst_dq]} "
+                    f"{speeds[worst_dq]:.3f} rad/s（阈值 {self.settings.ready_joint_speed:.3f}）"
+                )
         elif self.stage is Stage.READY and "start" in events:
             self.transition(Stage.WAIT_WBC)
             elapsed = 0.0
@@ -342,7 +371,7 @@ class DdsSession:
                      (1.0 - alpha) * self.kd + alpha * self.wbc_kd)
         cmd = self.limit(cmd, low, now)
         if self.servo is not None:
-            cmd = self.fold(cmd, low)
+            cmd = self.fold(cmd, low, alpha)
         self.write(cmd)
         return low
 
@@ -352,17 +381,16 @@ class DdsSession:
         age = now - self.solution.created
         input_age = now - self.solution.state_stamp
         if age > self.settings.command_timeout:
-            # 区分两种原因，便于排查：主循环自己刚被挂起过，还是求解进程没跟上。
-            if now - self.last_stall_at < 2.0 * self.settings.command_timeout:
-                return (f"命令 {age * 1000:.0f} ms 未更新（阈值 "
-                        f"{self.settings.command_timeout * 1000:.0f} ms）：主循环被挂起 "
-                        f"{self.last_stall_ms:.0f} ms，宿主负载过高或进程被降优先级")
-            return (f"命令 {age * 1000:.0f} ms 未更新（阈值 "
-                    f"{self.settings.command_timeout * 1000:.0f} ms）：求解进程未出新解"
-                    f"（QP 慢或回退求解），主循环周期 {self.tick_period * 1000:.1f} ms")
+            reason = (f"命令 {age * 1000:.0f} ms 未更新（阈值 "
+                      f"{self.settings.command_timeout * 1000:.0f} ms） · "
+                      f"最近一份解的 QP {self.solution.qp_seconds * 1000:.1f} ms · "
+                      f"主循环间隔 {self.tick_period * 1000:.1f} ms")
+            # Include the preceding gap if it overlapped the age of the held result.
+            if self.last_stall_at >= self.solution.created:
+                reason += f" · 近期主循环曾间隔 {self.last_stall_ms:.1f} ms"
+            return reason
         if input_age > self.settings.state_timeout:
-            return (f"WBC 解所用状态已过期（{input_age * 1000:.1f} ms）；"
-                    "仿真侧发布中断或 DDS 链路卡顿")
+            return f"WBC 解所用状态已过期（{input_age * 1000:.1f} ms）"
         return None
 
     def close(self):
@@ -493,6 +521,8 @@ def main(argv=None):
     parser.add_argument("--log-dir", type=Path, default=Path("logs/dds"))
     parser.add_argument("--log-every", type=int, default=10)
     parser.add_argument("--recording", default=Sources.recording)
+    parser.add_argument("--recording-speed", type=float, default=Sources.recording_speed,
+                        help="录制和起步过渡的播放倍率，例如 0.2 为五分之一速度")
     parser.add_argument("--bandwidth", type=float, default=Sources.bandwidth)
     parser.add_argument("--control-every", type=int, default=1)
     parser.add_argument("--no-sim-knee-guard", action="store_true",
@@ -505,20 +535,27 @@ def main(argv=None):
     parser.add_argument("--servo", choices=("torque", "fold", "lead"),
                         default=None,
                         help="纯位置输出：力矩折进 LowCmd 位置目标（lead 补偿半拍，推荐）")
+    parser.add_argument("--manual-servo-gains", action="store_true",
+                        help="位控使用 TOML 中的 manual_servo_kp 和 manual_servo_kd")
     parser.add_argument("--servo-offset", type=float, default=None,
                         help="满力矩对应的位置偏差 [rad]（越小越硬）")
     parser.add_argument("--servo-kd", choices=("fixed", "model"), default=None,
-                        help="伺服阻尼：fixed=与 wbc_kd 一致（推荐），model=按模型阻尼比放大")
+                        help="位控阻尼模式：fixed 使用固定阻尼，model 按模型阻尼比")
     parser.add_argument("--servo-kd-scale", type=float, default=None)
     args = parser.parse_args(argv)
     if args.target == "g1" and not args.net:
         parser.error("真机须用 --net 指定有线网卡")
+    if not math.isfinite(args.recording_speed) or args.recording_speed <= 0:
+        parser.error("--recording-speed 必须是有限正数")
+    if args.source != "recording" and args.recording_speed != Sources.recording_speed:
+        parser.error("--recording-speed 仅用于 --source recording")
     if (min(args.log_every, args.control_every) < 1 or not 1 <= args.port <= 65535
             or not math.isfinite(args.yaw) or not math.isfinite(args.scale) or args.scale <= 0
             or not math.isfinite(args.bandwidth) or args.bandwidth <= 0):
         parser.error("日志／求解间隔、PICO 端口、尺度和滤波带宽不合法")
     try:
         settings = read_settings(args.config, hz=args.hz, servo=args.servo,
+                                 manual_servo_gains=args.manual_servo_gains,
                                  servo_offset=args.servo_offset,
                                  servo_kd=args.servo_kd,
                                  servo_kd_scale=args.servo_kd_scale)
@@ -526,7 +563,8 @@ def main(argv=None):
             raise ValueError("WBC 求解间隔必须小于命令超时")
         profile = DdsProfile(args.target, args.net or "lo", args.domain)
         source = Sources(args.source, args.recording, args.bandwidth, args.control_every,
-                         args.pico_host, args.port, args.scale, args.yaw, not args.no_rotation)
+                         args.pico_host, args.port, args.scale, args.yaw, not args.no_rotation,
+                         recording_speed=args.recording_speed)
         return run(profile, settings, source, args.log_dir, args.log_every,
                    sim_knee_guard=not args.no_sim_knee_guard)
     except (RuntimeError, ValueError, OSError, ImportError) as exc:

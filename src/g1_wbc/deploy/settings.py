@@ -35,7 +35,7 @@ class DeploySettings:
     # 主循环 + 求解 4~5 ms）就变成执行器上的大误差力矩，实测会把机器人掀翻。
     servo_kd: str = "fixed"
     servo_kd_scale: float = 1.0
-    start_joint_error: float = 0.35
+    start_joint_error: float = 0.35  # Zero disables the pre-takeover angle check.
     ready_joint_error: float = 0.12
     ready_joint_speed: float = 0.30
     start_max_tilt_deg: float = 15.0
@@ -45,18 +45,25 @@ class DeploySettings:
     stand_kp: tuple = (400, 400, 400, 600, 160, 160) * 2 + (400, 320, 320) + (40,) * 14
     stand_kd: tuple = (8, 8, 8, 16, 8, 8) * 2 + (12, 12, 12) + (2,) * 14
     stand_q: tuple | None = None  # Default: settled RobotModel posture.
+    manual_servo_gains: bool = False
+    manual_servo_kp: tuple[float, ...] | None = None
+    manual_servo_kd: tuple[float, ...] | None = None
 
     def __post_init__(self):
+        optional_vectors = ("stand_q", "manual_servo_kp", "manual_servo_kd")
+        vectors = ("stand_kp", "stand_kd", "wbc_kd") + optional_vectors
         for item in fields(self):
             value = getattr(self, item.name)
-            if item.name in ("stand_kp", "stand_kd", "wbc_kd", "stand_q"):
-                if value is None and item.name == "stand_q":
+            if item.name in vectors:
+                if value is None and item.name in optional_vectors:
                     continue
                 if (not isinstance(value, (list, tuple)) or len(value) != 29
                         or not all(type(x) in (int, float) and math.isfinite(x)
                                    for x in value)):
                     raise ValueError(f"{item.name} 必须提供 29 个有限数")
-                if item.name in ("stand_kp", "stand_kd", "wbc_kd") and min(value) < 0:
+                if item.name == "manual_servo_kp" and min(value) <= 0:
+                    raise ValueError("manual_servo_kp 的每项增益须大于 0")
+                if item.name != "stand_q" and min(value) < 0:
                     raise ValueError(f"{item.name} 不允许负增益")
                 object.__setattr__(self, item.name, tuple(value))
             elif item.name == "servo":
@@ -65,12 +72,22 @@ class DeploySettings:
             elif item.name == "servo_kd":
                 if value not in ("fixed", "model"):
                     raise ValueError("servo_kd 必须是 fixed/model")
+            elif item.name == "manual_servo_gains":
+                if type(value) is not bool:
+                    raise ValueError("manual_servo_gains 必须是布尔值")
+            elif item.name == "start_joint_error" and type(value) in (int, float) and value == 0:
+                continue
             elif type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
                 raise ValueError(f"{item.name} 必须为有限正数")
         if self.torque_scale > 1 or self.hz > 500 or self.stand_timeout <= self.stand_seconds:
             raise ValueError("要求 torque_scale≤1、hz≤500 且 stand_timeout>stand_seconds")
         if self.start_max_tilt_deg >= 90:
             raise ValueError("真机接管前倾角阈值必须小于 90°")
+        if self.manual_servo_gains:
+            if self.servo == "torque":
+                raise ValueError("--manual-servo-gains 需要 --servo lead 或 --servo fold")
+            if self.manual_servo_kp is None or self.manual_servo_kd is None:
+                raise ValueError("--manual-servo-gains 需要在配置中填写 manual_servo_kp 和 manual_servo_kd")
 
 
 def read_settings(path=None, **overrides):
@@ -78,5 +95,9 @@ def read_settings(path=None, **overrides):
     if path is not None:
         with Path(path).open("rb") as stream:
             data = tomllib.load(stream)
+        # Accept arrays saved before manual gains gained their own settings.
+        for key in ("servo_kp", "servo_kd"):
+            if isinstance(data.get(key), list):
+                data.setdefault(f"manual_{key}", data.pop(key))
     data.update({key: value for key, value in overrides.items() if value is not None})
     return DeploySettings(**data)

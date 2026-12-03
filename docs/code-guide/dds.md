@@ -20,7 +20,7 @@ conda activate g1wbc
 ./scripts/dds_sim.sh --config config/g1-dds.toml
 ```
 
-终端二运行控制器。`hold` 保持站立，`recording` 播放录制动作，`pico` 接收 TCP 手柄输入。默认录制文件是 `data/json/pico_stand.json`，也可以通过 `--recording` 指定。
+终端二运行控制器。`hold` 保持站立，`recording` 播放录制动作，`pico` 接收 TCP 手柄输入。默认录制文件是 `data/json/pico_stand.json`，也可以通过 `--recording` 指定。`--recording-speed 0.2` 让起步过渡和录制动作都以五分之一速度播放，倍率默认是 `1.0`。
 
 ```bash
 conda activate g1wbc
@@ -58,6 +58,8 @@ conda activate g1wbc
 WBC 接管和运行阶段，**力矩模式**每收到一份可用的新解才发一包 `LowCmd`。求解子进程每个控制拍都会回一包——未求解的拍回上一次的保持力矩——因此 `--control-every` 只改变 QP 求解间隔（默认 250 Hz，取 2 则 125 Hz），不改变发包节拍；发包频率仍跟随 `--hz`。两次求解之间由接收端保持上次命令。日志中的 `lowcmd_period_ms` 是最近两包成功发送的间隔，`actual_period_ms` 是控制循环间隔。
 
 **位置模式**（`--servo fold/lead`）在 `wbc` 阶段即使没有新解也会每拍发包：它用当前 q/dq 把保持的力矩重新折成位置目标，发包频率跟满 `--hz`。否则低层会拿旧目标对当前状态持续出力，见 [位控部署笔记](servo.md)。
+
+准备站姿和等待启动期间，位置模式使用 `stand_kp`、`stand_kd`，将前馈折进位置目标。进入 `handoff` 后，才逐步过渡到 WBC 位置伺服的增益。准备超时日志会列出角度误差和速度各自最大的关节。
 
 `--target sim` 的 WBC 默认根据膝角和膝速预测未来 100 ms 的屈膝角，以 0.12 rad 为目标下限约束膝关节加速度。带约束的 QP 若无法求解，会撤掉这一拍的预测下限并重试。日志 `wbc_observation.knee_guard` 记录左右膝的加速度下限、求解值和是否撤掉约束。`--no-sim-knee-guard` 可用于同参数对照。
 
