@@ -1,6 +1,7 @@
 """Operator-facing G1 controller for DDS simulation and Ethernet deployment."""
 import argparse
 from contextlib import contextmanager
+from dataclasses import replace
 from enum import Enum
 import json
 import math
@@ -14,6 +15,7 @@ import time
 
 import numpy as np
 
+from ..control.servo import for_robot
 from ..model import RobotModel
 from ..utils import quat_to_mat
 from .dds import DdsProfile, wait_tick
@@ -105,6 +107,18 @@ class DdsSession:
         self.kp = np.asarray(settings.stand_kp)[order]
         self.kd = np.asarray(settings.stand_kd)[order]
         self.wbc_kd = np.asarray(settings.wbc_kd)[order]
+        self.servo = None
+        if settings.servo != "torque":
+            # 半拍 lead：位置目标保持一拍，误差力矩从 0 长到 -kp*T*dq，均值
+            # -kp*T/2*dq；补偿 T/2 刚好抵消，整拍会过补偿成负阻尼。
+            gains = for_robot(robot, mode=settings.servo, lead_s=0.5 / settings.hz,
+                              offset_rad=settings.servo_offset,
+                              kd=settings.servo_kd, kd_scale=settings.servo_kd_scale)
+            self.servo = gains
+            # 主循环拿到的是硬件顺序，另存一份同样参数的硬件顺序伺服，避免两套公式。
+            self.servo_hw = replace(gains, kp=gains.kp[order], kd=gains.kd[order])
+            self.servo_kp = gains.kp[order]
+            self.servo_kd = gains.kd[order]
         self.stand_ff = robot.data.actuator_force[robot.body_act_ids[order]].copy()
         self.safety = SafetySupervisor(SafetyLimits(
             tau_scale=1.0, state_timeout_s=settings.state_timeout, temp_max_c=settings.motor_temp_max,
@@ -226,6 +240,13 @@ class DdsSession:
         return LowCmd(cmd.q, cmd.dq, np.where(limited, torque, cmd.tau),
                       np.where(limited, 0.0, cmd.kp), np.where(limited, 0.0, cmd.kd))
 
+    def fold(self, cmd, low):
+        """纯位置输出：把（已限幅的）净力矩折进位置目标，tau 置零。"""
+        net = cmd.tau + cmd.kp * (cmd.q - low.q) + cmd.kd * (cmd.dq - low.dq)
+        q_des = self.servo_hw.target(net, low.q, low.dq)
+        return LowCmd(np.clip(q_des, self.lo, self.hi), np.zeros(29),
+                      np.zeros(29), self.servo_kp, self.servo_kd)
+
     def tick(self, keys):
         low = self.iface.latest()
         self.low = low
@@ -300,8 +321,13 @@ class DdsSession:
             elif expired is not None:
                 raise RuntimeError(expired)
             elif result is None:
-                # Keep checking feedback between new results without sending again.
-                return low
+                # 没有新解：力矩模式保持上一条命令即可；位控模式不能停发——
+                # LowCmd 一旦停更，伺服会拿旧 q_des 对当前 q/dq 继续出力，
+                # 差值正比于 kp*Δq + kd*Δdq（kd 大时一秒就是几十 Nm）。
+                # 用当前状态把“保持的力矩”重新折成位置目标，保持频率回到控制频率。
+                if self.servo is None or self.stage is not Stage.ACTIVE:
+                    return low
+                alpha = 1.0
             elif self.stage is Stage.HANDOFF:
                 alpha = ease(elapsed / self.settings.handoff_seconds)
                 if alpha >= 1.0:
@@ -314,7 +340,10 @@ class DdsSession:
             tau = tau + alpha * self.solution.tau[self.order]
         cmd = LowCmd(stand_q, np.zeros(29), tau, (1.0 - alpha) * self.kp,
                      (1.0 - alpha) * self.kd + alpha * self.wbc_kd)
-        self.write(self.limit(cmd, low, now))
+        cmd = self.limit(cmd, low, now)
+        if self.servo is not None:
+            cmd = self.fold(cmd, low)
+        self.write(cmd)
         return low
 
     def solution_expired(self, now):
@@ -473,6 +502,14 @@ def main(argv=None):
     parser.add_argument("--scale", type=float, default=1.0)
     parser.add_argument("--yaw", type=float, default=0.0)
     parser.add_argument("--no-rotation", action="store_true")
+    parser.add_argument("--servo", choices=("torque", "fold", "lead"),
+                        default=None,
+                        help="纯位置输出：力矩折进 LowCmd 位置目标（lead 补偿半拍，推荐）")
+    parser.add_argument("--servo-offset", type=float, default=None,
+                        help="满力矩对应的位置偏差 [rad]（越小越硬）")
+    parser.add_argument("--servo-kd", choices=("fixed", "model"), default=None,
+                        help="伺服阻尼：fixed=与 wbc_kd 一致（推荐），model=按模型阻尼比放大")
+    parser.add_argument("--servo-kd-scale", type=float, default=None)
     args = parser.parse_args(argv)
     if args.target == "g1" and not args.net:
         parser.error("真机须用 --net 指定有线网卡")
@@ -481,7 +518,10 @@ def main(argv=None):
             or not math.isfinite(args.bandwidth) or args.bandwidth <= 0):
         parser.error("日志／求解间隔、PICO 端口、尺度和滤波带宽不合法")
     try:
-        settings = read_settings(args.config, hz=args.hz)
+        settings = read_settings(args.config, hz=args.hz, servo=args.servo,
+                                 servo_offset=args.servo_offset,
+                                 servo_kd=args.servo_kd,
+                                 servo_kd_scale=args.servo_kd_scale)
         if args.control_every / settings.hz >= settings.command_timeout:
             raise ValueError("WBC 求解间隔必须小于命令超时")
         profile = DdsProfile(args.target, args.net or "lo", args.domain)

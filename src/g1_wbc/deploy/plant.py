@@ -15,6 +15,7 @@ from .. import config as core
 from ..model import RobotModel
 from ..control.observation import FixedFootEstimator
 from ..control.reference import RobotState
+from ..control.servo import Servo
 from ..plant import Plant
 from ..utils import quat_to_mat
 from . import config as real
@@ -41,6 +42,7 @@ class G1Plant(Plant):
         control_hz=real.REAL_CONTROL_HZ,
         limits: SafetyLimits | None = None,
         kd=real.REAL_KD,
+        servo: Servo | None = None,
     ):
         self.robot = robot
         self.interface = interface
@@ -48,6 +50,7 @@ class G1Plant(Plant):
         self.estimator = FixedFootEstimator(robot, self._dt, home_base=robot.home_base)
         self.safety = SafetySupervisor(limits)
         self.kd = float(kd)
+        self.servo = servo
         self.hw_to_model = model_to_hw_index(robot.body_joint_names)
         self._model_to_hw = np.argsort(self.hw_to_model)
         self._state = None
@@ -85,7 +88,9 @@ class G1Plant(Plant):
 
     def _sample_in_model_order(self, low):
         order = self._model_to_hw
-        return replace(low, q=low.q[order], dq=low.dq[order], tau_est=low.tau_est[order])
+        return replace(
+            low, q=low.q[order], dq=low.dq[order], tau_est=low.tau_est[order]
+        )
 
     def reset_observation(self, low):
         self._low = low
@@ -100,7 +105,8 @@ class G1Plant(Plant):
         if low.tick != self._last_tick:
             self._last_tick = low.tick
             self._state = self.estimator.update(
-                self._sample_in_model_order(low), self._dt if dt is None else dt,
+                self._sample_in_model_order(low),
+                self._dt if dt is None else dt,
             )
         return self._state
 
@@ -182,13 +188,27 @@ class G1Plant(Plant):
             tau_hw = np.zeros(self.robot.n_joints)
             self._tau = np.zeros(self.robot.n_joints)
         n = self.robot.n_joints
-        self._cmd = LowCmd(
-            q=np.asarray(low.q, float) if low is not None else np.zeros(n),
-            dq=np.zeros(n),
-            tau=tau_hw,
-            kp=np.zeros(n),
-            kd=np.full(n, self.kd),
-        )
+        if self.servo is not None and low is not None:
+            # 纯位置输出：把限幅后的力矩折进位置目标，tau 置零。
+            sample = self._sample_in_model_order(low)
+            q_des = np.clip(
+                self.servo.target(self._tau, sample.q, sample.dq), self._lo, self._hi
+            )
+            self._cmd = LowCmd(
+                q=q_des[self.hw_to_model],
+                dq=np.zeros(n),
+                tau=np.zeros(n),
+                kp=self.servo.kp[self.hw_to_model],
+                kd=self.servo.kd[self.hw_to_model],
+            )
+        else:
+            self._cmd = LowCmd(
+                q=np.asarray(low.q, float) if low is not None else np.zeros(n),
+                dq=np.zeros(n),
+                tau=tau_hw,
+                kp=np.zeros(n),
+                kd=np.full(n, self.kd),
+            )
         self.interface.write(self._cmd)
 
     def step(self):

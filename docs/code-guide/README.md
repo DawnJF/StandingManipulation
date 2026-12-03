@@ -6,6 +6,7 @@
 
 - [guide.md](guide.md)：功能地图、入口、学习路线、时序图、仿真与部署区别、测试覆盖范围。
 - [dds.md](dds.md)：安装 Conda 环境、DDS 双终端启动、真机入口和外部仿真兼容。
+- [servo.md](servo.md)：纯位置输出（`--servo`）的三个前提、一次倒地复盘、日志排查表和真机首跑清单。
 - [control.md](control.md)：参考生成、估计器、APA、WBC 约束和执行器映射，包含算法图及量纲。
 - [site/index.html](site/index.html)：交互图文页面；可通过左下角按钮打印或保存 PDF。打印导读时，模块详解输出当前选中模块。
 

@@ -26,6 +26,15 @@ class DeploySettings:
     # 手臂 0.5 抑制肩部越过限位的瞬时过冲；再大就会明显吃掉腕部力矩。
     wbc_kd: tuple = (2.0,) * 15 + (0.5,) * 14
     stop_kd: float = 2.0
+    # 纯位置输出：把 WBC 力矩折成 LowCmd 位置目标（tau=0）。torque 保留原力矩模式。
+    servo: str = "torque"
+    servo_offset: float = 0.12  # 满力矩对应的位置偏差 [rad]
+    # fixed：用 wbc_kd（腿/腰 2.0、手臂 0.5），与 WBC 假设的低层阻尼一致。
+    # model：按模型执行器阻尼比随 kp 缩放（hip 约 35、knee 约 20），比 wbc_kd 大
+    # 一个量级；fold 反解只能抵消“算目标那一刻”的 kd*dq，命令一滞后（250 Hz
+    # 主循环 + 求解 4~5 ms）就变成执行器上的大误差力矩，实测会把机器人掀翻。
+    servo_kd: str = "fixed"
+    servo_kd_scale: float = 1.0
     start_joint_error: float = 0.35
     ready_joint_error: float = 0.12
     ready_joint_speed: float = 0.30
@@ -50,6 +59,12 @@ class DeploySettings:
                 if item.name in ("stand_kp", "stand_kd", "wbc_kd") and min(value) < 0:
                     raise ValueError(f"{item.name} 不允许负增益")
                 object.__setattr__(self, item.name, tuple(value))
+            elif item.name == "servo":
+                if value not in ("torque", "fold", "lead"):
+                    raise ValueError("servo 必须是 torque/fold/lead")
+            elif item.name == "servo_kd":
+                if value not in ("fixed", "model"):
+                    raise ValueError("servo_kd 必须是 fixed/model")
             elif type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
                 raise ValueError(f"{item.name} 必须为有限正数")
         if self.torque_scale > 1 or self.hz > 500 or self.stand_timeout <= self.stand_seconds:

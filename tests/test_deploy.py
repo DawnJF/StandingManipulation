@@ -40,7 +40,7 @@ class MockInterface(RobotInterface):
         self._connected = False
 
 
-def _low_from_robot(robot, q=None):
+def _low_from_robot(robot, q=None, dq=None):
     q = (
         robot.data.qpos[robot.body_qpos_adr].copy()
         if q is None
@@ -49,7 +49,7 @@ def _low_from_robot(robot, q=None):
     return LowState(
         stamp=time.perf_counter(),
         q=q,
-        dq=np.zeros(29),
+        dq=np.zeros(29) if dq is None else np.asarray(dq, float),
         tau_est=np.zeros(29),
         quat=robot.data.qpos[3:7].copy(),
         gyro=np.zeros(3),
@@ -141,6 +141,46 @@ class HardwareTest(unittest.TestCase):
         np.testing.assert_allclose(iface.written[-1].tau, 0.0)
         self.assertEqual(plant.safety.reason, "lowstate_timeout")
 
+    def test_g1_plant_pure_position_output(self):
+        """纯位控：LowCmd 的 tau 必须为 0，力矩折进位置目标。"""
+        from g1_wbc.control.servo import for_robot
+
+        low = _low_from_robot(self.robot)
+        iface = MockInterface(low)
+        servo = for_robot(self.robot, mode="fold", kd="model")
+        plant = G1Plant(self.robot, iface, control_hz=250, servo=servo)
+        plant.reset()
+        plant.enable()
+        tau = np.zeros(29)
+        tau[3] = 20.0  # left knee
+        plant.apply(tau)
+        cmd = iface.written[-1]
+        np.testing.assert_allclose(cmd.tau, 0.0)
+        np.testing.assert_allclose(cmd.kp, servo.kp)
+        np.testing.assert_allclose(cmd.kd, servo.kd)
+        np.testing.assert_allclose(cmd.q - low.q, 0.95 * tau / servo.kp,
+                                   atol=1e-9)
+
+    def test_g1_plant_fold_cancels_damping(self):
+        """反解 kd*dq：伺服实际出力 kp*(q_des-q)-kd*dq 必须等于下发力矩。"""
+        from g1_wbc.control.servo import for_robot
+
+        dq = np.zeros(29)
+        dq[3] = 2.0
+        low = _low_from_robot(self.robot, dq=dq)
+        iface = MockInterface(low)
+        servo = for_robot(self.robot, mode="fold", kd="model")
+        plant = G1Plant(self.robot, iface, control_hz=250, servo=servo)
+        plant.reset()
+        plant.enable()
+        tau = np.zeros(29)
+        tau[3] = 20.0
+        plant.apply(tau)
+        cmd = iface.written[-1]
+        np.testing.assert_allclose(cmd.tau, 0.0)
+        force = cmd.kp * (cmd.q - low.q) + cmd.kd * (cmd.dq - low.dq)
+        np.testing.assert_allclose(force, 0.95 * tau, atol=1e-6)
+
     def test_g1_runner_runs_with_mock_interface(self):
         """仿真↔真机替换的最小闭环：同一份 runner/参考/控制器，plant 换成真机。"""
         low = _low_from_robot(self.robot)
@@ -172,6 +212,47 @@ class HardwareTest(unittest.TestCase):
         self.assertGreater(len(res.log["t"]), 40)
         self.assertFalse(np.any(np.isnan(res.log["tau"])))
         self.assertGreater(np.max(np.abs(res.log["tau"])), 0.0)
+
+
+class ServoDefaultsTest(unittest.TestCase):
+    """位置输出默认值：kd 必须等于 WBC 假设的阻尼，lead 必须是半拍。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.robot = RobotModel(leg_gain_scale=3.0)
+
+    def test_fold_uses_wbc_damping_and_half_tick_lead(self):
+        from g1_wbc.deploy.dds import DdsProfile
+        from g1_wbc.deploy.run import DdsSession
+        from g1_wbc.deploy.settings import read_settings
+        from g1_wbc.deploy.worker import Sources
+
+        settings = read_settings(servo="fold")
+        self.assertEqual(settings.servo_kd, "fixed")
+        session = DdsSession(DdsProfile("sim", "lo", 0), settings, self.robot,
+                             None, None, None, Sources("hold"))
+        np.testing.assert_allclose(session.servo_hw.lead_s, 0.5 / settings.hz)
+        np.testing.assert_allclose(
+            session.servo_hw.kd, np.asarray(settings.wbc_kd)[session.order])
+
+    def test_fold_offset_stays_within_torque_budget(self):
+        from g1_wbc.control.servo import for_robot
+
+        servo = for_robot(self.robot, mode="fold", kd="fixed")
+        kp, kd = servo.kp, servo.kd
+        tau_max = np.abs(self.robot.model.actuator_forcerange[
+            self.robot.body_act_ids, 0]) * 0.95
+        dq = np.full(29, 5.0)
+        offset = (tau_max + kd * dq) / kp
+        # 满力矩偏差 0.12 rad；fixed kd 下腿/腰再加 ≤ 0.025 rad。
+        self.assertTrue(np.all(offset[:15] <= 0.12 + 0.03))
+        self.assertTrue(np.all(offset <= 0.20))
+        # model kd 会把同一速度的位置偏差放大一个量级（hip 约 0.25 rad）。
+        model = for_robot(self.robot, mode="fold", kd="model")
+        model_offset = (tau_max + model.kd * dq) / model.kp
+        self.assertGreater(model.kd[0] / kd[0], 10.0)
+        self.assertGreater(model_offset[0], 0.30)
+        self.assertLess(offset[0], 0.15)
 
 
 if __name__ == "__main__":

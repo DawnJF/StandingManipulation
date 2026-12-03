@@ -2,6 +2,8 @@
 
 初次阅读代码：打开 [本地交互代码导读](docs/code-guide/site/index.html)（下载后用浏览器打开，无需联网），或阅读 [中文源码导读](docs/code-guide/guide.md) 与 [核心控制图文详解](docs/code-guide/control.md)。网页使用说明见 [导读目录](docs/code-guide/README.md)。
 
+各环节的实际频率（50 / 250 / 500 Hz、`÷2`、`÷17`）、五个模块的输入输出与 50 Hz → DDS 的完整数据通路见 [控制链路技术说明](CONTROL_PIPELINE.md)。
+
 在 MuJoCo 中让 Unitree G1 从站立姿态出发，**双手同时追踪各自的 6-DOF 目标位姿**
 （位置 + 姿态），全程双脚固定、不摔倒；腰和腿与手臂一起参与（允许弯腰、下蹲），
 不使用强化学习。
@@ -114,7 +116,17 @@ PYTHONPATH=src python -m unittest discover -s tests -v
 
 ## DDS 仿真与 G1 真机
 
-DDS 仿真进程与 WBC 控制程序分别启动，连接真机时只需启动控制程序。两者默认使用 Domain 0，仿真使用 `lo` 和 `mujoco/rt/*`，真机通过指定网卡使用 `rt/*`。安装、接管操作和外部 `switch_model` 仿真兼容说明见 [DDS 使用指南](docs/code-guide/dds.md)。
+DDS 仿真进程与 WBC 控制程序分别启动，连接真机时只需启动控制程序。两者默认使用 Domain 0，仿真使用 `lo` 和 `mujoco/rt/*`，真机通过指定网卡使用 `rt/*`。安装、接管操作和外部 `switch_model` 仿真兼容说明见 [DDS 使用指南](docs/code-guide/dds.md)；位控输出的三个前提、日志判读和真机首跑清单见 [位控部署笔记](docs/code-guide/servo.md)。
+
+仿真要开两个终端，先起 MuJoCo 侧，再起控制器：
+
+```bash
+# 终端 1：DDS 仿真（MuJoCo 窗口，macOS 必须用 mjpython）
+PYTHONPATH=src mjpython -m g1_wbc.deploy.sim --net lo --domain 0
+
+# 终端 2：控制器，接仿真 DDS，回放录制动作
+PYTHONPATH=src python -m g1_wbc.deploy.run --target sim --source recording --log-every 1
+```
 
 **官方接口能拿到什么**（`unitree_hg` IDL）：
 
@@ -172,6 +184,9 @@ DDS 看门狗检查状态时效、报文和 WBC 结果。检测到故障时，�
 | 指令延迟（50 Hz 帧龄） | 均值 9.0 ms | — |
 | 不摔倒 | 是（base_z min 0.261 m，倾角 34.0°） | — |
 | 实时因子 | 0.49x（本次全量 185 s） | — |
+
+> 500 Hz 与 250 Hz（真机档）的全量对比、估计误差和逐项差异见
+> [pico_stand 因果 WBC 评估](pico_stand_beat_rl.md)。
 
 估计误差（估计状态 vs 仿真真值，仅仿真可算）：
 
@@ -323,9 +338,16 @@ src/g1_wbc/
 │   └── ue_mocap.py    # UE 录制 -> 15 骨骼中转 JSON
 └── deploy/            # 真机路径（核心不导入）
     ├── config.py      # 真机常量
+    ├── settings.py    # DDS 部署参数（250 Hz、站姿增益、超时）
+    ├── dds.py         # 话题/域/环回传输
     ├── hardware.py    # unitree_hg DDS + 安全层
     ├── plant.py       # G1Plant（实现 Plant 接口）
+    ├── worker.py      # WBC 求解子进程与指令源
+    ├── run.py         # DDS 控制入口（--target sim|g1）
+    ├── sim.py         # MuJoCo DDS 仿真端（500 Hz 物理 / 250 Hz 状态）
     └── pipeline.py    # 真机链路组装
+
+CONTROL_PIPELINE.md              # 控制链路技术说明（频率、模块接口、DDS 通路）
 
 data/json/pico_stand.json        # 源数据（只读）
 data/rl/bodylog_*.log            # RL 日志

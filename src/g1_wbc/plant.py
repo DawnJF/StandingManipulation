@@ -23,6 +23,7 @@ from . import config
 from .model import RobotModel
 from .control.observation import FixedFootEstimator, SensorSample
 from .control.reference import RobotState
+from .control.servo import Servo
 from .utils import mat_to_quat
 
 
@@ -76,9 +77,13 @@ class Plant(ABC):
 
 
 class MujocoPlant(Plant):
-    """MuJoCo 浮动基座 G1：力矩 -> 位置执行器反解 -> mj_step。"""
+    """MuJoCo 浮动基座 G1：力矩 -> 位置执行器反解 -> mj_step。
 
-    def __init__(self, robot: RobotModel, n_substeps=1):
+    `servo` 非空时模拟真机 LowCmd 纯位控：执行器增益改成下发的 kp/kd，
+    命令经一拍延迟生效（对应“本拍算完、下一拍才执行”的 DDS 时序）。
+    """
+
+    def __init__(self, robot: RobotModel, n_substeps=1, servo: Servo | None = None):
         self.robot = robot
         self.model = robot.model
         self.data = robot.data
@@ -87,6 +92,12 @@ class MujocoPlant(Plant):
         self.act = np.asarray(robot.body_act_ids, int)
         self.qpos_adr = np.asarray(robot.body_qpos_adr, int)
         self.dof_adr = np.asarray(robot.body_dof_adr, int)
+        self.servo = servo
+        if servo is not None:
+            # 位置执行器：force = kp*ctrl - kp*q - kd*dq，刚度同时出现在 gainprm 和 biasprm[1]。
+            self.model.actuator_gainprm[self.act, 0] = servo.kp
+            self.model.actuator_biasprm[self.act, 1] = -servo.kp
+            self.model.actuator_biasprm[self.act, 2] = -servo.kd
         self.kp = self.model.actuator_gainprm[self.act, 0].copy()
         self.kv = -self.model.actuator_biasprm[self.act, 2].copy()
         self.q0 = self.data.qpos.copy()
@@ -95,6 +106,9 @@ class MujocoPlant(Plant):
                                             home_base=robot.home_base)
         self._tau = np.zeros(robot.n_joints)
         self._state = None
+        self._q = self.q0[self.qpos_adr].copy()
+        self._dq = np.zeros(robot.n_joints)
+        self._pending = None
 
     @property
     def dt(self) -> float:
@@ -107,7 +121,10 @@ class MujocoPlant(Plant):
         d.ctrl[:] = 0.0
         mujoco.mj_forward(self.model, d)
         self._tau[:] = 0.0
-        self._state = self.estimator.reset(self._sensor_sample())
+        sample = self._sensor_sample()
+        self._q, self._dq = sample.q.copy(), sample.dq.copy()
+        self._pending = None
+        self._state = self.estimator.reset(sample)
 
     # ------------------------------------------------------------------ #
     def _sensor_sample(self):
@@ -148,7 +165,9 @@ class MujocoPlant(Plant):
         return np.asarray(out, float)
 
     def state(self) -> RobotState:
-        self._state = self.estimator.update(self._sensor_sample(), self._dt)
+        sample = self._sensor_sample()
+        self._q, self._dq = sample.q.copy(), sample.dq.copy()
+        self._state = self.estimator.update(sample, self._dt)
         return self._state
 
     def hand_poses(self):
@@ -214,10 +233,20 @@ class MujocoPlant(Plant):
             d.ctrl[self.robot.finger_act_ids] = self._finger
             return
         self._tau = np.asarray(tau, float).copy()
-        tau = self._tau - config.WBC_TAU_DAMP * qd
-        ctrl = q + (tau + self.kv * qd) / np.maximum(self.kp, 1e-6)
-        ctrl = np.clip(ctrl, self.robot.body_joint_lo, self.robot.body_joint_hi)
-        d.ctrl[self.act] = ctrl
+        if self.servo is not None:
+            # 真机位控：目标由本拍状态算出，下一拍才进执行器（固定一拍延迟）。
+            target = self.servo.target(self._tau, self._q, self._dq)
+            target = np.clip(target, self.robot.body_joint_lo,
+                             self.robot.body_joint_hi)
+            prev = target if self._pending is None else self._pending
+            self._pending = target
+            d.ctrl[self.act] = prev
+        else:
+            tau = self._tau - config.WBC_TAU_DAMP * qd
+            ctrl = q + (tau + self.kv * qd) / np.maximum(self.kp, 1e-6)
+            ctrl = np.clip(ctrl, self.robot.body_joint_lo,
+                           self.robot.body_joint_hi)
+            d.ctrl[self.act] = ctrl
         d.ctrl[self.robot.finger_act_ids] = self._finger
 
     def step(self):
